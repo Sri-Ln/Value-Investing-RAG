@@ -20,7 +20,7 @@ from src.ui.chat_theme import chat_css
 
 
 def _md_safe(text: str) -> str:
-    # Widget labels are Markdown; "$80 to $100" would otherwise render as LaTeX.
+    # Streamlit renders Markdown; "$80 to $100" would otherwise render as LaTeX.
     return text.replace("$", "\\$")
 
 
@@ -65,7 +65,7 @@ def render():
     with chat:
         for i, m in enumerate(messages):
             with st.chat_message(m["role"]):
-                st.markdown(m["content"])
+                st.markdown(_md_safe(m["content"]))
                 if m["role"] == "assistant":
                     _show_sources(m.get("sources", []), i)
 
@@ -76,7 +76,7 @@ def render():
 
         messages.append({"role": "user", "content": question, "sources": []})
         with st.chat_message("user"):
-            st.markdown(question)
+            st.markdown(_md_safe(question))
 
         with st.chat_message("assistant"):
             if warmup_running():
@@ -87,9 +87,11 @@ def render():
             with st.spinner(phrase):
                 wait_for_warmup()
                 result = safe_answer(question, answer)
-            st.markdown(result["answer"])
-            _show_sources(result["sources"], len(messages))
-
-        messages.append(
-            {"role": "assistant", "content": result["answer"], "sources": result["sources"]}
-        )
+                # Save before drawing anything: a rerun can stop the script at the
+                # next st.* call, and the answer must not be lost from history.
+                i = len(messages)
+                messages.append(
+                    {"role": "assistant", "content": result["answer"], "sources": result["sources"]}
+                )
+            st.markdown(_md_safe(result["answer"]))
+            _show_sources(result["sources"], i)
