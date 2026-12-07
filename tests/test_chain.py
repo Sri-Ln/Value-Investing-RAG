@@ -40,9 +40,7 @@ class FakeGroq:
 
     def __init__(self, api_key=None):
         FakeGroq.api_key = api_key
-        self.chat = types.SimpleNamespace(
-            completions=types.SimpleNamespace(create=self._create)
-        )
+        self.chat = types.SimpleNamespace(completions=types.SimpleNamespace(create=self._create))
 
     def _create(self, **kwargs):
         FakeGroq.calls.append(kwargs)

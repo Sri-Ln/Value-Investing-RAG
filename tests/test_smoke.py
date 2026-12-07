@@ -9,13 +9,13 @@ from src.rag import chain
 def test_answer_shape(monkeypatch):
     fake_hits = [{"question": "What is a moat?", "answer": "A lasting edge.", "label": "Timing"}]
     monkeypatch.setattr(chain, "retrieve", lambda question, k=2: fake_hits)
-    # Covers the real chain (#8) too; the stub has no call_llm, hence raising=False
-    monkeypatch.setattr(chain, "call_llm", lambda prompt: "A fake answer.", raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    # No raising=False: if _ask_llm is renamed, this test fails instead of calling Groq
+    monkeypatch.setattr(chain, "_ask_llm", lambda prompt, api_key: "A fake answer.")
 
     result = chain.answer("What is Buffett's view on debt?")
 
-    assert set(result) == {"answer", "sources"}
-    assert isinstance(result["answer"], str)
+    assert result["answer"] == "A fake answer."
     assert result["sources"] == [{"question": "What is a moat?", "label": "Timing"}]
 
 

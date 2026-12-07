@@ -25,12 +25,8 @@ NO_KEY_MESSAGE = (
     "The chatbot isn't set up yet: GROQ_API_KEY is missing. "
     "Add it to .env (see .env.example) and restart the app."
 )
-BAD_KEY_MESSAGE = (
-    "Groq rejected the GROQ_API_KEY. Check the key in .env and restart the app."
-)
-LLM_ERROR_MESSAGE = (
-    "Couldn't get an answer from the language model right now. Please try again."
-)
+BAD_KEY_MESSAGE = "Groq rejected the GROQ_API_KEY. Check the key in .env and restart the app."
+LLM_ERROR_MESSAGE = "Couldn't get an answer from the language model right now. Please try again."
 
 
 def build_prompt(question: str, hits: list[dict]) -> str:
