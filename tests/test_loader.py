@@ -1,13 +1,14 @@
 """The strict loader accepts our data and rejects bad files."""
 import pytest
 
-from src.rag.ingest import QA_FILES, load_qa
+from src.rag.ingest import ALLOWED_LABELS, QA_FILES, load_qa
 
 
 def test_real_data_files_pass():
+    # qa_pairs.csv is append-only, so check a floor and valid labels, not an exact size
     qa = load_qa(QA_FILES[0])
-    assert len(qa) == 600
-    assert (qa["label"].value_counts() == 100).all()
+    assert len(qa) >= 600
+    assert set(qa["label"]) <= ALLOWED_LABELS - {"Financial Ratios"}
     assert set(load_qa(QA_FILES[1])["label"]) == {"Financial Ratios"}
 
 
