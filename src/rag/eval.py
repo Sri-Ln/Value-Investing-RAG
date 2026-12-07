@@ -7,6 +7,9 @@ Run from the repo root:
 Each eval question lists the row(s) that count as a correct retrieval, as
 <file>:<CSV line> (header = line 1, same numbering as load_qa errors).
 A question is a hit at k if any of its expected rows is in the top k.
+
+The references are line numbers, so inserting rows into a Q&A CSV shifts them.
+Check this file after any edit that adds rows anywhere but the end.
 """
 
 import argparse
@@ -32,9 +35,8 @@ def load_eval(path=EVAL_FILE) -> list[dict]:
             refs = [r.strip() for r in rec["expected"].split(";") if r.strip()]
             unknown = [r for r in refs if r not in rows]
             if not refs or unknown:
-                raise ValueError(
-                    f"{path}: line {line_no}: bad expected rows {unknown or refs}"
-                )
+                bad = unknown or refs
+                raise ValueError(f"{path}: line {line_no}: bad expected rows {bad}")
             cases.append(
                 {
                     "question": rec["question"].strip(),
