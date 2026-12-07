@@ -1,4 +1,5 @@
 """Fundamentals dashboard tab. Owner: UI. Owns the yfinance cache."""
+
 import pandas as pd
 import streamlit as st
 
@@ -21,7 +22,10 @@ def render():
     st.subheader(f"{ticker}: Warren Buffett's key financial ratios")
     st.dataframe(pd.DataFrame([r.__dict__ for r in ratios]), use_container_width=True)
 
-    for key, title in [("income", "Income statement"), ("balance", "Balance sheet"),
-                       ("cashflow", "Cash flow statement")]:
+    for key, title in [
+        ("income", "Income statement"),
+        ("balance", "Balance sheet"),
+        ("cashflow", "Cash flow statement"),
+    ]:
         st.subheader(title)
         st.dataframe(statements[key], use_container_width=True)

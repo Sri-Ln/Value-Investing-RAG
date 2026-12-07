@@ -1,4 +1,5 @@
 """Similarity search. Owner: RAG data."""
+
 from src.rag.ingest import get_index
 
 TOP_K = 2

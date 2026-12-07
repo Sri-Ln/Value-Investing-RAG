@@ -3,6 +3,7 @@
 Formulas follow Prof's notebook. Columns are compared by position (newest first),
 never by hardcoded dates, so any ticker works.
 """
+
 import math
 from dataclasses import dataclass
 
@@ -71,7 +72,8 @@ def compute_ratios(statements: dict[str, pd.DataFrame]) -> list[RatioResult]:
         "Cash > Debt": _ratio(latest(bal, "cash"), latest(bal, "current_debt")),
         "Adjusted Debt to Equity": (
             _ratio(total_debt, total_assets - total_debt)
-            if total_debt is not None and total_assets is not None else None
+            if total_debt is not None and total_assets is not None
+            else None
         ),
         # Not reported = no preferred stock, which passes the rule (needs a balance sheet)
         "Preferred Stock": (
@@ -83,7 +85,9 @@ def compute_ratios(statements: dict[str, pd.DataFrame]) -> list[RatioResult]:
     }
 
     results = [
-        RatioResult(name, RULES[name][0], values[name], RULES[name][2], evaluate(name, values[name]))
+        RatioResult(
+            name, RULES[name][0], values[name], RULES[name][2], evaluate(name, values[name])
+        )
         for name in RULES
     ]
     # "Positive & Growing": a loss is never a pass, even when growth can't be computed

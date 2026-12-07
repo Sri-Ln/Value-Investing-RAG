@@ -1,4 +1,5 @@
 """Chatbot tab. Owner: UI."""
+
 import streamlit as st
 
 from src.rag.chain import answer

@@ -2,6 +2,7 @@
 
 No Streamlit and no caching here (caching lives in src/ui/dashboard_tab.py).
 """
+
 import pandas as pd
 
 # Known yfinance row names per item; the first one found is used.
