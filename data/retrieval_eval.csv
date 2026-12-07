@@ -1,0 +1,21 @@
+question,expected,label
+How does Buffett work out what a business is really worth?,qa_pairs.csv:2;qa_pairs.csv:3,Strategy Development
+Who won Buffett's decade-long wager against a hedge fund firm?,qa_pairs.csv:84;qa_pairs.csv:263,Strategy Development
+Why does Buffett think airlines make such terrible investments?,qa_pairs.csv:22;qa_pairs.csv:23;qa_pairs.csv:354,Strategy Development
+What made Buffett decide to sell his PetroChina shares?,qa_pairs.csv:117;qa_pairs.csv:112,Timing
+What did Buffett do with Berkshire's cash during the 2008 panic?,qa_pairs.csv:124;qa_pairs.csv:228;qa_pairs.csv:344;qa_pairs.csv:389,Timing
+When did Buffett start buying Coke stock and why was that a good moment?,qa_pairs.csv:127;qa_pairs.csv:152;qa_pairs.csv:170,Timing
+Why does Buffett consider derivatives so dangerous?,qa_pairs.csv:251;qa_pairs.csv:252;qa_pairs.csv:258,Risk Management
+How can buying stocks with borrowed money wipe an investor out?,qa_pairs.csv:223;qa_pairs.csv:224;qa_pairs.csv:225;qa_pairs.csv:234;qa_pairs.csv:148;qa_pairs.csv:401,Risk Management
+What does Buffett mean about seeing who has no swimsuit once the tide goes out?,qa_pairs.csv:232,Risk Management
+How did Charlie Munger steer Buffett away from cheap but mediocre companies?,qa_pairs.csv:312;qa_pairs.csv:313;qa_pairs.csv:380;qa_pairs.csv:550;qa_pairs.csv:556;qa_pairs.csv:557,Adaptability
+Why did Buffett stop judging Berkshire's progress by its book value?,qa_pairs.csv:334;qa_pairs.csv:335,Adaptability
+What is the punch card with twenty holes that Buffett tells investors to imagine?,qa_pairs.csv:466,Psychology
+Why does Buffett think temperament matters more than a high IQ?,qa_pairs.csv:402;qa_pairs.csv:583;qa_pairs.csv:536,Psychology
+What lesson does Buffett take from Isaac Newton losing money in a bubble?,qa_pairs.csv:440,Psychology
+What was the first stock Buffett bought as a kid and how did it go?,qa_pairs.csv:523;qa_pairs.csv:524;qa_pairs.csv:525,Personal Life
+Which business school rejected Buffett?,qa_pairs.csv:529,Personal Life
+How did Buffett get over being scared of speaking in public?,qa_pairs.csv:486;qa_pairs.csv:534;qa_pairs.csv:535,Personal Life
+How high should gross profit be as a share of revenue for Buffett to see a moat?,ratio_qa.csv:3,Financial Ratios
+How much capital spending relative to net income will Buffett accept?,ratio_qa.csv:16,Financial Ratios
+Do Buffett's ratio rules work for analyzing a bank or an insurer?,ratio_qa.csv:17,Financial Ratios
