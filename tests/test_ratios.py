@@ -60,3 +60,44 @@ def test_missing_value_is_na_not_crash():
 def test_empty_statements_dont_crash():
     empty = {"income": pd.DataFrame(), "balance": pd.DataFrame(), "cashflow": pd.DataFrame()}
     assert all(r.value is None for r in compute_ratios(empty))
+
+
+# ---- Issue #14 bugs found in the smoke test
+def test_preferred_stock_not_reported_counts_as_none_and_passes():
+    r = by_name(compute_ratios(APPLE))["Preferred Stock"]
+    assert r.value == 0 and r.passed is True
+
+
+def test_preferred_stock_reported_fails():
+    data = {**APPLE, "balance": APPLE["balance"].copy()}
+    data["balance"].loc["Preferred Stock"] = [20e9, 20e9]
+    assert by_name(compute_ratios(data))["Preferred Stock"].passed is False
+
+
+def test_retained_earnings_negative_base_is_na():
+    r = by_name(compute_ratios(APPLE))["Retained Earnings Growth"]  # -19.2B vs -0.2B
+    assert r.value is None and r.passed is None
+
+
+def test_treasury_share_count_is_not_used_as_dollars():
+    data = {**APPLE, "balance": APPLE["balance"].copy()}
+    data["balance"].loc["Treasury Shares Number"] = [5e9, 5e9]
+    r = by_name(compute_ratios(data))["Treasury Stock"]
+    assert r.value is None and r.passed is None
+
+
+# ---- Issue #13: "Positive & Growing"
+def test_eps_growing_but_negative_fails():
+    data = {**APPLE, "income": APPLE["income"].copy()}
+    data["income"].loc["Basic EPS"] = [-1.0, -2.0]   # loss shrinking: previous base not positive
+    r = by_name(compute_ratios(data))["EPS Growth"]
+    assert r.passed is not True
+
+
+# ---- Issue #11: rule text matches the notebook wording
+def test_rule_text_matches_notebook():
+    rules = {r.name: r.rule for r in compute_ratios(APPLE)}
+    assert rules["Gross Margin"] == "40% or higher"
+    assert rules["EPS Growth"] == "Positive & Growing"
+    assert rules["Treasury Stock"] == "Exists"
+    assert rules["CapEx Margin"] == "< 25%"

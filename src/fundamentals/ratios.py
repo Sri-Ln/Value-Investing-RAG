@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from src.fundamentals.fetch import get_row
 from src.fundamentals.rules import RULES, evaluate
 
 
@@ -18,41 +19,6 @@ class RatioResult:
     value: float | None  # None when data is missing
     rule: str  # human-readable, e.g. ">= 40%"
     passed: bool | None  # None when it can't be evaluated
-
-
-# Known yfinance row names per item; the first one found is used.
-ALIASES = {
-    "revenue": ["Total Revenue", "Operating Revenue"],
-    "gross_profit": ["Gross Profit"],
-    "sga": ["Selling General And Administration", "Selling General And Administrative"],
-    "rnd": ["Research And Development"],
-    "depreciation": ["Reconciled Depreciation", "Depreciation And Amortization"],
-    "interest": ["Interest Expense", "Interest Expense Non Operating"],
-    "operating_income": ["Operating Income", "Total Operating Income As Reported"],
-    "tax": ["Tax Provision"],
-    "pretax": ["Pretax Income"],
-    "net_income": ["Net Income", "Net Income Common Stockholders"],
-    "eps": ["Basic EPS", "Diluted EPS"],
-    "cash": ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"],
-    "current_debt": ["Current Debt", "Current Debt And Capital Lease Obligation"],
-    "total_debt": ["Total Debt"],
-    "total_assets": ["Total Assets"],
-    "preferred": ["Preferred Stock", "Preferred Stock Equity"],
-    "retained": ["Retained Earnings"],
-    "treasury": ["Treasury Stock", "Treasury Shares Number"],
-    "capex": ["Capital Expenditure"],
-    "cf_net_income": ["Net Income From Continuing Operations", "Net Income"],
-}
-
-
-def _row(df: pd.DataFrame, item: str) -> pd.Series | None:
-    """Look up a statement row through its aliases. None if the company doesn't report it."""
-    if df is None or df.empty:
-        return None
-    for name in ALIASES[item]:
-        if name in df.index:
-            return df.loc[name].astype(float)
-    return None
 
 
 def _latest(s: pd.Series | None) -> float | None:
@@ -69,10 +35,14 @@ def _ratio(num: float | None, den: float | None) -> float | None:
 
 
 def _growth(s: pd.Series | None) -> float | None:
-    """Newest year / previous year (Prof's EPS formula)."""
+    """Newest / previous period, by position. None when the previous value isn't positive,
+    because a ratio against a zero or negative base is meaningless."""
     if s is None or len(s) < 2:
         return None
-    return _ratio(_latest(s), _latest(s.iloc[1:]))
+    previous = _latest(s.iloc[1:])
+    if previous is None or previous <= 0:
+        return None
+    return _ratio(_latest(s), previous)
 
 
 def compute_ratios(statements: dict[str, pd.DataFrame]) -> list[RatioResult]:
@@ -82,7 +52,7 @@ def compute_ratios(statements: dict[str, pd.DataFrame]) -> list[RatioResult]:
     cf = statements.get("cashflow")
 
     def latest(df, item):
-        return _latest(_row(df, item))
+        return _latest(get_row(df, item))
 
     gross = latest(inc, "gross_profit")
     total_debt = latest(bal, "total_debt")
@@ -97,22 +67,31 @@ def compute_ratios(statements: dict[str, pd.DataFrame]) -> list[RatioResult]:
         "Interest Expense Margin": _ratio(latest(inc, "interest"), latest(inc, "operating_income")),
         "Income Tax Expense": _ratio(latest(inc, "tax"), latest(inc, "pretax")),
         "Net Margin": _ratio(latest(inc, "net_income"), latest(inc, "revenue")),
-        "EPS Growth": _growth(_row(inc, "eps")),
+        "EPS Growth": _growth(get_row(inc, "eps")),
         "Cash > Debt": _ratio(latest(bal, "cash"), latest(bal, "current_debt")),
         "Adjusted Debt to Equity": (
             _ratio(total_debt, total_assets - total_debt)
             if total_debt is not None and total_assets is not None else None
         ),
-        "Preferred Stock": latest(bal, "preferred"),
-        "Retained Earnings Growth": _growth(_row(bal, "retained")),
+        # Not reported = no preferred stock, which passes the rule (needs a balance sheet)
+        "Preferred Stock": (
+            (latest(bal, "preferred") or 0.0) if bal is not None and not bal.empty else None
+        ),
+        "Retained Earnings Growth": _growth(get_row(bal, "retained")),
         "Treasury Stock": latest(bal, "treasury"),
         "CapEx Margin": _ratio(-capex if capex is not None else None, latest(cf, "cf_net_income")),
     }
 
-    return [
-        RatioResult(name, RULES[name][0], values[name], RULES[name][1], evaluate(name, values[name]))
+    results = [
+        RatioResult(name, RULES[name][0], values[name], RULES[name][2], evaluate(name, values[name]))
         for name in RULES
     ]
+    # "Positive & Growing": a negative latest EPS fails even if the ratio is above 1
+    eps_now = latest(inc, "eps")
+    for r in results:
+        if r.name == "EPS Growth" and r.passed and eps_now is not None and eps_now <= 0:
+            r.passed = False
+    return results
 
 
 if __name__ == "__main__":
