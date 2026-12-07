@@ -78,7 +78,7 @@ notebooks/              Professor's reference notebooks (read-only)
 tests/
 ```
 
-`src/rag` and `src/fundamentals` never import Streamlit, so they run from the command line and in tests. Caching lives in `src/ui/` and `app.py`.
+`src/rag` and `src/fundamentals` never import Streamlit, so they run from the command line and in tests. The FAISS index is cached in `src/rag` (built once per server process); yfinance data is cached in `src/ui/dashboard_tab.py`.
 
 ## Contributing
 
