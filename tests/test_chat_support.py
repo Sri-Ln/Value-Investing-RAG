@@ -1,15 +1,23 @@
 """Issue #17: chat tab helpers. No Streamlit, no network."""
 
 import random
+import threading
+import time
+
+import pytest
 
 from src.ui.chat_support import (
     ERROR_MESSAGE,
     THINKING_PHRASES,
+    _reset_warmup_for_tests,
     pick_phrase,
     safe_answer,
     short_label,
     source_card_html,
+    start_warmup,
     topic_slug,
+    wait_for_warmup,
+    warmup_running,
 )
 
 LONG_QUESTION = "What is the 'risk of ruin' and why does Buffett care so much about it?"
@@ -94,3 +102,52 @@ def test_safe_answer_hides_exceptions():
     result = safe_answer("q", broken)
     assert result == {"answer": ERROR_MESSAGE, "sources": []}
     assert "boom" not in result["answer"]
+
+
+# ---- background index warm-up
+
+
+@pytest.fixture(autouse=False)
+def fresh_warmup():
+    _reset_warmup_for_tests()
+    yield
+    wait_for_warmup(timeout=2)
+    _reset_warmup_for_tests()
+
+
+def test_warmup_builds_once(fresh_warmup):
+    calls = []
+
+    def build():
+        calls.append(1)
+        time.sleep(0.05)
+
+    for _ in range(3):
+        start_warmup(build)
+    wait_for_warmup()
+    assert len(calls) == 1
+
+
+def test_warmup_running_reports_progress(fresh_warmup):
+    release = threading.Event()
+    start_warmup(lambda: release.wait(2))
+    assert warmup_running() is True
+    release.set()
+    wait_for_warmup()
+    assert warmup_running() is False
+
+
+def test_warmup_failure_is_contained(fresh_warmup):
+    def build():
+        raise RuntimeError("index build failed")
+
+    start_warmup(build)
+    wait_for_warmup()
+    assert warmup_running() is False
+
+
+def test_wait_without_start_is_noop(fresh_warmup):
+    started = time.monotonic()
+    wait_for_warmup()
+    assert warmup_running() is False
+    assert time.monotonic() - started < 0.5

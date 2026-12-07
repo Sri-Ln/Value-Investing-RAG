@@ -1,4 +1,4 @@
-"""Chat tab helpers: copy, labels, the source card and safe answering. Owner: UI.
+"""Chat tab helpers: copy, labels, the source card, safe answering, index warm-up. Owner: UI.
 
 No Streamlit here, so everything is unit-tested without a browser.
 """
@@ -6,9 +6,13 @@ No Streamlit here, so everything is unit-tested without a browser.
 import html
 import logging
 import random
+import threading
 from collections.abc import Callable
 
 log = logging.getLogger(__name__)
+
+_warmup_lock = threading.Lock()
+_warmup_thread: threading.Thread | None = None
 
 THINKING_PHRASES = (
     "Reading the shareholder letters…",
@@ -87,3 +91,48 @@ def safe_answer(question: str, answer_fn: Callable[[str], dict]) -> dict:
     except Exception:  # deliberate catch-all: the tab must never show a traceback
         log.exception("answer() failed")
         return {"answer": ERROR_MESSAGE, "sources": []}
+
+
+def start_warmup(build: Callable[[], object] | None = None) -> None:
+    """Build the FAISS index in a background thread, once per server process.
+
+    The page renders right away; the first question usually finds the index ready.
+    Later calls are no-ops. The thread never calls Streamlit, and a failed build is
+    only logged: the next question calls answer() and gets the normal error path.
+    """
+    global _warmup_thread
+    with _warmup_lock:
+        if _warmup_thread is not None:
+            return
+        if build is None:
+            from src.rag.ingest import get_index
+
+            build = get_index
+
+        def run() -> None:
+            try:
+                build()
+            except Exception:  # contained: a warm-up failure must not crash the app
+                log.warning("Index warm-up failed", exc_info=True)
+
+        _warmup_thread = threading.Thread(target=run, name="index-warmup", daemon=True)
+        _warmup_thread.start()
+
+
+def warmup_running() -> bool:
+    """True while the warm-up thread is still building the index."""
+    thread = _warmup_thread
+    return thread is not None and thread.is_alive()
+
+
+def wait_for_warmup(timeout: float | None = None) -> None:
+    """Wait for the warm-up build to finish, so a question never starts a second build."""
+    thread = _warmup_thread
+    if thread is not None:
+        thread.join(timeout)
+
+
+def _reset_warmup_for_tests() -> None:
+    global _warmup_thread
+    with _warmup_lock:
+        _warmup_thread = None
