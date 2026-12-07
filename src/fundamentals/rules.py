@@ -30,7 +30,7 @@ RULES = {
     "Net Margin": ("income", "Net Income / Total Revenue",
                    "20% or higher", lambda v: v >= 0.20),
     # Notebook: "Year 2 EPS / Year 1 EPS", e.g. 2024 EPS / 2023 EPS (newest / previous).
-    # "Positive" is checked in ratios.py: a negative latest EPS fails even if the ratio > 1.
+    # "Positive" is checked in ratios.py: a zero or negative latest EPS always fails.
     "EPS Growth": ("income", "Latest Basic EPS / Previous Basic EPS",
                    "Positive & Growing", lambda v: v > 1),
     # ---- BALANCE SHEET (notebook 9, 11-14)

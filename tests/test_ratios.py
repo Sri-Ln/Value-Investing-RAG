@@ -91,7 +91,20 @@ def test_eps_growing_but_negative_fails():
     data = {**APPLE, "income": APPLE["income"].copy()}
     data["income"].loc["Basic EPS"] = [-1.0, -2.0]   # loss shrinking: previous base not positive
     r = by_name(compute_ratios(data))["EPS Growth"]
-    assert r.passed is not True
+    assert r.passed is False
+
+
+def test_eps_turning_negative_fails():
+    data = {**APPLE, "income": APPLE["income"].copy()}
+    data["income"].loc["Basic EPS"] = [-1.0, 2.0]   # profit to loss
+    r = by_name(compute_ratios(data))["EPS Growth"]
+    assert r.passed is False
+
+
+def test_eps_missing_stays_na():
+    data = {**APPLE, "income": APPLE["income"].drop(index="Basic EPS")}
+    r = by_name(compute_ratios(data))["EPS Growth"]
+    assert r.value is None and r.passed is None
 
 
 # ---- Issue #11: rule text matches the notebook wording

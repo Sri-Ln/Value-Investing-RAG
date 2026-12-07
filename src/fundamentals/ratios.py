@@ -86,10 +86,11 @@ def compute_ratios(statements: dict[str, pd.DataFrame]) -> list[RatioResult]:
         RatioResult(name, RULES[name][0], values[name], RULES[name][2], evaluate(name, values[name]))
         for name in RULES
     ]
-    # "Positive & Growing": a negative latest EPS fails even if the ratio is above 1
+    # "Positive & Growing": a loss is never a pass, even when growth can't be computed
+    # (a shrinking loss like -2 -> -1 has a non-positive base, so its value is N/A)
     eps_now = latest(inc, "eps")
     for r in results:
-        if r.name == "EPS Growth" and r.passed and eps_now is not None and eps_now <= 0:
+        if r.name == "EPS Growth" and eps_now is not None and eps_now <= 0:
             r.passed = False
     return results
 
