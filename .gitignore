@@ -9,3 +9,5 @@ __pycache__/
 venv/
 CLAUDE.md
 .playwright*/
+docs/
+PRODUCT.md
