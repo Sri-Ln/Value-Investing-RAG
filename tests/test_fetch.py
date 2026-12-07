@@ -1,4 +1,5 @@
 """Issue #12: get_statements() and the row-lookup helper, with yfinance faked (no network)."""
+
 import sys
 import types
 

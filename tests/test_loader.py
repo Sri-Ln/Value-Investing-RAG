@@ -1,4 +1,5 @@
 """The strict loader accepts our data and rejects bad files."""
+
 import pytest
 
 from src.rag.ingest import ALLOWED_LABELS, QA_FILES, load_qa
@@ -35,7 +36,9 @@ def test_empty_answer_is_rejected(tmp_path):
 def test_missing_column_is_rejected(tmp_path):
     f = tmp_path / "qa.csv"
     f.write_text("questions,labels\nWhat?,Timing\n")
-    with pytest.raises(ValueError, match=r"qa.csv: line 1 \(header\): missing columns \['answers'\]"):
+    with pytest.raises(
+        ValueError, match=r"qa.csv: line 1 \(header\): missing columns \['answers'\]"
+    ):
         load_qa(f)
 
 

@@ -1,4 +1,5 @@
 """Ratios match Prof's Apple numbers, and missing data never crashes."""
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -14,24 +15,36 @@ def frame(rows):
 
 # Apple FY2024 / FY2023 figures from Prof's notebook output
 APPLE = {
-    "income": frame({
-        "Total Revenue": [391.035e9, 383.285e9], "Gross Profit": [180.683e9, 169.148e9],
-        "Selling General And Administration": [26.097e9, 24.932e9],
-        "Research And Development": [31.370e9, 29.915e9],
-        "Reconciled Depreciation": [11.445e9, 11.519e9],
-        "Interest Expense": [np.nan, 3.933e9], "Operating Income": [123.216e9, 114.301e9],
-        "Tax Provision": [29.749e9, 16.741e9], "Pretax Income": [123.485e9, 113.736e9],
-        "Net Income": [93.736e9, 96.995e9], "Basic EPS": [6.11, 6.16],
-    }),
-    "balance": frame({
-        "Cash And Cash Equivalents": [29.943e9, 29.965e9], "Current Debt": [20.879e9, 15.807e9],
-        "Total Debt": [106.629e9, 111.088e9], "Total Assets": [364.980e9, 352.583e9],
-        "Retained Earnings": [-19.154e9, -0.214e9],
-    }),
-    "cashflow": frame({
-        "Capital Expenditure": [-9.447e9, -10.959e9],
-        "Net Income From Continuing Operations": [93.736e9, 96.995e9],
-    }),
+    "income": frame(
+        {
+            "Total Revenue": [391.035e9, 383.285e9],
+            "Gross Profit": [180.683e9, 169.148e9],
+            "Selling General And Administration": [26.097e9, 24.932e9],
+            "Research And Development": [31.370e9, 29.915e9],
+            "Reconciled Depreciation": [11.445e9, 11.519e9],
+            "Interest Expense": [np.nan, 3.933e9],
+            "Operating Income": [123.216e9, 114.301e9],
+            "Tax Provision": [29.749e9, 16.741e9],
+            "Pretax Income": [123.485e9, 113.736e9],
+            "Net Income": [93.736e9, 96.995e9],
+            "Basic EPS": [6.11, 6.16],
+        }
+    ),
+    "balance": frame(
+        {
+            "Cash And Cash Equivalents": [29.943e9, 29.965e9],
+            "Current Debt": [20.879e9, 15.807e9],
+            "Total Debt": [106.629e9, 111.088e9],
+            "Total Assets": [364.980e9, 352.583e9],
+            "Retained Earnings": [-19.154e9, -0.214e9],
+        }
+    ),
+    "cashflow": frame(
+        {
+            "Capital Expenditure": [-9.447e9, -10.959e9],
+            "Net Income From Continuing Operations": [93.736e9, 96.995e9],
+        }
+    ),
 }
 
 
@@ -43,11 +56,20 @@ def test_fourteen_ratios():
     assert len(compute_ratios(APPLE)) == 14
 
 
-@pytest.mark.parametrize("name, expected", [
-    ("Gross Margin", 0.4621), ("SG&A Expense Margin", 0.1444), ("Depreciation Margin", 0.0633),
-    ("Income Tax Expense", 0.2409), ("Net Margin", 0.2397), ("EPS Growth", 0.9919),
-    ("Cash > Debt", 1.4341), ("Adjusted Debt to Equity", 0.4127), ("CapEx Margin", 0.1008),
-])
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("Gross Margin", 0.4621),
+        ("SG&A Expense Margin", 0.1444),
+        ("Depreciation Margin", 0.0633),
+        ("Income Tax Expense", 0.2409),
+        ("Net Margin", 0.2397),
+        ("EPS Growth", 0.9919),
+        ("Cash > Debt", 1.4341),
+        ("Adjusted Debt to Equity", 0.4127),
+        ("CapEx Margin", 0.1008),
+    ],
+)
 def test_matches_prof_apple_numbers(name, expected):
     assert by_name(compute_ratios(APPLE))[name].value == pytest.approx(expected, abs=1e-3)
 
@@ -89,14 +111,14 @@ def test_treasury_share_count_is_not_used_as_dollars():
 # ---- Issue #13: "Positive & Growing"
 def test_eps_growing_but_negative_fails():
     data = {**APPLE, "income": APPLE["income"].copy()}
-    data["income"].loc["Basic EPS"] = [-1.0, -2.0]   # loss shrinking: previous base not positive
+    data["income"].loc["Basic EPS"] = [-1.0, -2.0]  # loss shrinking: previous base not positive
     r = by_name(compute_ratios(data))["EPS Growth"]
     assert r.passed is False
 
 
 def test_eps_turning_negative_fails():
     data = {**APPLE, "income": APPLE["income"].copy()}
-    data["income"].loc["Basic EPS"] = [-1.0, 2.0]   # profit to loss
+    data["income"].loc["Basic EPS"] = [-1.0, 2.0]  # profit to loss
     r = by_name(compute_ratios(data))["EPS Growth"]
     assert r.passed is False
 

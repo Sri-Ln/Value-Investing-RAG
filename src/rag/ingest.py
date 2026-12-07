@@ -3,6 +3,7 @@
 No Streamlit here. Heavy libraries are imported inside functions so the
 loader can be tested without them.
 """
+
 from functools import lru_cache
 from pathlib import Path
 
@@ -13,8 +14,13 @@ QA_FILES = [DATA_DIR / "qa_pairs.csv", DATA_DIR / "ratio_qa.csv"]
 EMBEDDING_MODEL = "sentence-transformers/paraphrase-MiniLM-L6-v2"
 
 ALLOWED_LABELS = {
-    "Personal Life", "Strategy Development", "Timing", "Risk Management",
-    "Adaptability", "Psychology", "Financial Ratios",
+    "Personal Life",
+    "Strategy Development",
+    "Timing",
+    "Risk Management",
+    "Adaptability",
+    "Psychology",
+    "Financial Ratios",
 }
 REQUIRED = ["questions", "answers", "label"]
 
@@ -57,10 +63,12 @@ def build_documents(paths=QA_FILES) -> list:
     for path in paths:
         df = load_qa(path)
         for row in df.itertuples(index=False):
-            docs.append(Document(
-                page_content=f"Q: {row.questions}\nA: {row.answers}",
-                metadata={"question": row.questions, "answer": row.answers, "label": row.label},
-            ))
+            docs.append(
+                Document(
+                    page_content=f"Q: {row.questions}\nA: {row.answers}",
+                    metadata={"question": row.questions, "answer": row.answers, "label": row.label},
+                )
+            )
     return docs
 
 
