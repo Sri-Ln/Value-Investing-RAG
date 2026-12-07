@@ -1,0 +1,113 @@
+"""Scoped styles for the chat tab. Owner: UI.
+
+Every rule targets containers the chat tab names with `key=` (Streamlit renders
+them with the class `st-key-<key>`), so nothing else in the app changes. If a
+Streamlit update changes its markup, the pills fall back to plain buttons.
+No Streamlit import here.
+"""
+
+from src.ui.chat_support import topic_slug
+
+# One hue per topic (OKLCH). Pills are grey at rest; the hue shows on hover,
+# on the open pill, and on the topic tag inside the card.
+TOPIC_HUES = {
+    "Personal Life": 350,
+    "Strategy Development": 268,
+    "Timing": 195,
+    "Risk Management": 40,
+    "Adaptability": 145,
+    "Psychology": 305,
+    "Financial Ratios": 85,
+}
+
+_REST_BG = "oklch(0.968 0.005 268)"
+_REST_INK = "oklch(0.50 0.02 268)"
+_HOVER_BG = "oklch(0.945 0.008 268)"
+_INK = "oklch(0.23 0.025 268)"
+_LINE = "oklch(0.90 0.008 268)"
+_FOCUS = "oklch(0.55 0.17 268)"
+_PRIMARY = "oklch(0.40 0.15 268)"
+_PRIMARY_SOFT = "oklch(0.955 0.025 268)"
+_EASE = "cubic-bezier(0.22, 1, 0.36, 1)"
+
+_PILL = '[class*="st-key-src-"] button'
+_STARTER = '[class*="st-key-starters"] button'
+
+_BASE = f"""
+{_PILL}, {_STARTER} {{
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: {_REST_BG};
+  color: {_REST_INK};
+  min-height: 0;
+  padding: 3px 10px;
+  line-height: 1.3;
+  box-shadow: none;
+  transition: background-color 160ms {_EASE}, color 160ms {_EASE}, border-color 160ms {_EASE};
+}}
+{_PILL} p, {_STARTER} p {{
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}}
+{_PILL}:focus-visible, {_STARTER}:focus-visible {{
+  outline: 2px solid {_FOCUS};
+  outline-offset: 2px;
+}}
+{_STARTER} p {{ font-size: 0.8rem; }}
+{_STARTER}:hover {{
+  background: {_PRIMARY_SOFT};
+  color: {_PRIMARY};
+  border-color: transparent;
+}}
+[class*="st-key-src-other-"] button:hover,
+[class*="st-key-src-other-"] button[aria-expanded="true"] {{
+  background: {_HOVER_BG};
+  color: {_INK};
+}}
+.src-card {{ font-size: 0.86rem; line-height: 1.5; color: {_INK}; max-width: 360px; }}
+.src-tag {{
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-bottom: 6px;
+  background: {_HOVER_BG};
+  color: {_INK};
+}}
+.src-card .src-q {{ font-weight: 700; font-size: 0.9rem; line-height: 1.35; margin: 0 0 5px; }}
+.src-card .src-a {{ margin: 0; }}
+.src-card .src-foot {{
+  margin: 9px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid {_LINE};
+  font-size: 0.72rem;
+  color: {_REST_INK};
+}}
+@media (prefers-reduced-motion: reduce) {{
+  {_PILL}, {_STARTER} {{ transition: none; }}
+}}
+"""
+
+
+def _topic_rules(label: str, hue: int) -> str:
+    slug = topic_slug(label)
+    scope = f'[class*="st-key-src-{slug}-"] button'
+    fill = f"oklch(0.955 0.035 {hue})"
+    tag_fill = f"oklch(0.925 0.05 {hue})"
+    ink = f"oklch(0.38 0.10 {hue})"
+    ring = f"oklch(0.78 0.08 {hue})"
+    return f"""
+{scope}:hover, {scope}[aria-expanded="true"] {{ background: {fill}; color: {ink}; }}
+{scope}[aria-expanded="true"] {{ border-color: {ring}; }}
+.src-tag.topic-{slug} {{ background: {tag_fill}; color: {ink}; }}
+"""
+
+
+def chat_css() -> str:
+    """The chat tab's one <style> block."""
+    topics = "".join(_topic_rules(label, hue) for label, hue in TOPIC_HUES.items())
+    return f"<style>{_BASE}{topics}</style>"
