@@ -1,7 +1,7 @@
 question,expected,label
 How does Buffett work out what a business is really worth?,qa_pairs.csv:2;qa_pairs.csv:3,Strategy Development
 Who won Buffett's decade-long wager against a hedge fund firm?,qa_pairs.csv:84;qa_pairs.csv:263,Strategy Development
-Why does Buffett think airlines make such terrible investments?,qa_pairs.csv:22;qa_pairs.csv:23;qa_pairs.csv:354,Strategy Development
+Why does Buffett think airlines make such terrible investments?,qa_pairs.csv:22;qa_pairs.csv:23;qa_pairs.csv:354;qa_pairs.csv:355,Strategy Development
 What made Buffett decide to sell his PetroChina shares?,qa_pairs.csv:117,Timing
 What did Buffett do with Berkshire's cash during the 2008 panic?,qa_pairs.csv:124;qa_pairs.csv:228;qa_pairs.csv:344;qa_pairs.csv:389,Timing
 When did Buffett start buying Coke stock and why was that a good moment?,qa_pairs.csv:127;qa_pairs.csv:152,Timing
