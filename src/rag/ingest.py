@@ -20,25 +20,30 @@ REQUIRED = ["questions", "answers", "label"]
 
 
 def load_qa(path) -> pd.DataFrame:
-    """Normalize headers, then validate. Raises ValueError naming the file and row."""
+    """Normalize headers, then validate.
+
+    Raises ValueError naming the file and CSV line number (header = line 1).
+    Question/answer text is only stripped of surrounding whitespace, never otherwise changed.
+    """
     df = pd.read_csv(path, encoding="utf-8-sig")  # handles BOM
     df.columns = df.columns.str.strip().str.lower()
     df = df.rename(columns={"labels": "label"})
 
     missing = [c for c in REQUIRED if c not in df.columns]
     if missing:
-        raise ValueError(f"{path}: missing columns {missing}")
+        raise ValueError(f"{path}: line 1 (header): missing columns {missing}")
 
     for c in REQUIRED:
         df[c] = df[c].astype("string").str.strip()
 
     empty = df[df[REQUIRED].isna().any(axis=1) | (df[REQUIRED] == "").any(axis=1)]
     if not empty.empty:
-        raise ValueError(f"{path}: empty values in rows {list(empty.index + 2)}")
+        lines = ", ".join(f"line {i + 2}" for i in empty.index)
+        raise ValueError(f"{path}: empty values -> {lines}")
 
     bad = df[~df["label"].isin(ALLOWED_LABELS)]
     if not bad.empty:
-        rows = ", ".join(f"row {i + 2}: '{lab}'" for i, lab in bad["label"].items())
+        rows = ", ".join(f"line {i + 2}: '{lab}'" for i, lab in bad["label"].items())
         raise ValueError(f"{path}: unknown labels -> {rows}")
 
     return df[REQUIRED]
