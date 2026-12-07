@@ -16,7 +16,7 @@ def test_answer_shape(monkeypatch):
     result = chain.answer("What is Buffett's view on debt?")
 
     assert result["answer"] == "A fake answer."
-    assert result["sources"] == [{"question": "What is a moat?", "label": "Timing"}]
+    assert result["sources"] == fake_hits
 
 
 def test_compute_ratios_shape():

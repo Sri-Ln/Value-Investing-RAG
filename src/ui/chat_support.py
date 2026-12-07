@@ -30,7 +30,13 @@ INTRO = (
     "Ask anything about how Warren Buffett invests. "
     "Answers come from our curated Q&A dataset, with sources."
 )
-STARTER_QUESTIONS: tuple[str, ...] = ()  # chosen by checking retrieval (see chat tab plan, Task 5)
+# Picked so each one retrieves an on-topic pair from a different label.
+STARTER_QUESTIONS: tuple[str, ...] = (
+    "How does Buffett define risk?",
+    "What gross margin does Buffett look for?",
+    "Can you time the market, according to Buffett?",
+    "What did Buffett learn from his father?",
+)
 
 TOPICS = (
     "Personal Life",
