@@ -1,10 +1,10 @@
 """Styles for the chat page. Owner: UI. Injected only on the chat page.
 
 Pill and card rules target containers the chat page names with `key=`
-(Streamlit renders them with the class `st-key-<key>`). Two page-level rules,
-hiding avatars and right-aligning the user's messages, use Streamlit's
-`data-testid` attributes because Streamlit has no option for either. If an
-update renames them, the page falls back to the default chat look.
+(Streamlit renders them with the class `st-key-<key>`). The page-level rules
+(hidden avatars, right-aligned user messages, a rounded compact chat input)
+use Streamlit's `data-testid` attributes because Streamlit has no option for
+them. If an update renames them, the page falls back to the default chat look.
 No Streamlit import here.
 """
 
@@ -96,10 +96,15 @@ _BASE = f"""
   width: fit-content;
   max-width: 80%;
   margin-left: auto;
-  padding: 0.6rem 1rem;
-  border-radius: 1.25rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.75rem;
   background: {_REST_BG};
 }}
+[data-testid="stChatInput"] > div {{
+  border-radius: 1.5rem;
+  padding: 4px 6px 4px 16px;
+}}
+[data-testid="stChatInputSubmitButton"] {{ border-radius: 999px; }}
 @media (prefers-reduced-motion: reduce) {{
   {_PILL}, {_STARTER} {{ transition: none; }}
 }}

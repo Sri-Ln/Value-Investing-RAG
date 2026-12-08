@@ -50,3 +50,17 @@ def test_hides_avatars_and_bubbles_user_messages():
     assert '[data-testid="stChatMessageAvatarUser"]' in css
     assert '[data-testid="stChatMessageAvatarAssistant"]' in css
     assert ':has([data-testid="stChatMessageAvatarUser"])' in css
+
+
+def test_chat_input_is_rounded_and_compact():
+    css = chat_css()
+    assert '[data-testid="stChatInput"] > div' in css
+    assert "border-radius: 1.5rem" in css
+    assert '[data-testid="stChatInputSubmitButton"]' in css
+
+
+def test_user_bubble_is_tight():
+    css = chat_css()
+    bubble = css.split(':has([data-testid="stChatMessageAvatarUser"]) {', 1)[1].split("}", 1)[0]
+    assert "border-radius: 0.75rem" in bubble
+    assert "padding: 0.35rem 0.75rem" in bubble

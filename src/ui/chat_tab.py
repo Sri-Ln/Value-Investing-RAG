@@ -40,13 +40,12 @@ def _show_sources(sources: list[dict], i: int) -> None:
 
 
 PLACEHOLDER = "Ask about Buffett's investing"
-INPUT_HEIGHT = 96  # px; room for a two-line question
 
 
 def _input(key: str):
     # "disable" locks the input until the answer is drawn, so a second
     # question cannot interrupt the first.
-    return st.chat_input(PLACEHOLDER, key=key, height=INPUT_HEIGHT, submit_mode="disable")
+    return st.chat_input(PLACEHOLDER, key=key, submit_mode="disable")
 
 
 def _show_welcome() -> None:

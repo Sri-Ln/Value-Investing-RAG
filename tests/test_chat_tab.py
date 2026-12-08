@@ -80,7 +80,7 @@ def test_question_from_welcome_input_is_answered_and_input_moves_down(app):
     assert [c.key for c in at.chat_input] == ["ask"]
 
 
-def test_both_inputs_are_tall_and_lock_while_answering(app):
+def test_both_inputs_are_compact_and_lock_while_answering(app):
     import streamlit as st
 
     seen = []
@@ -100,4 +100,4 @@ def test_both_inputs_are_tall_and_lock_while_answering(app):
     assert {k["key"] for k in seen} == {"ask-welcome", "ask"}
     for kwargs in seen:
         assert kwargs["submit_mode"] == "disable"
-        assert kwargs["height"] == chat_tab.INPUT_HEIGHT
+        assert "height" not in kwargs  # default one-line box
