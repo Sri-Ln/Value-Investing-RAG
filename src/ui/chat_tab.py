@@ -65,6 +65,40 @@ def _show_welcome() -> None:
         st.rerun()
 
 
+PHRASE_SECONDS = 2.5  # how long each thinking phrase shows while the library loads
+
+
+def _answer_with_phrases(question: str, messages: list[dict]) -> dict:
+    """Show rotating thinking phrases next to one spinner, then answer.
+
+    The spinner is started once and only the phrase beside it changes, because
+    st.spinner waits half a second before appearing and would blink if restarted.
+    """
+    status = st.empty()
+    row = status.container(horizontal=True, vertical_alignment="center", gap="small")
+    note = st.empty()
+    phrase = st.session_state.get("last_phrase")
+    with row.spinner(""):
+        text = row.empty()
+        while warmup_running():
+            phrase = pick_phrase(phrase)
+            text.markdown(phrase)
+            note.caption(WARMUP_MESSAGE)
+            wait_for_warmup(timeout=PHRASE_SECONDS)
+        note.empty()
+        phrase = pick_phrase(phrase)
+        text.markdown(phrase)
+        st.session_state.last_phrase = phrase
+        result = safe_answer(question, answer)
+        # Save before drawing anything: a rerun can stop the script at the
+        # next st.* call, and the answer must not be lost from history.
+        messages.append(
+            {"role": "assistant", "content": result["answer"], "sources": result["sources"]}
+        )
+    status.empty()
+    return result
+
+
 def render():
     st.set_page_config(layout="centered")
     start_warmup()
@@ -74,40 +108,37 @@ def render():
         st.session_state.messages = []
     messages = st.session_state.messages
 
-    if not messages and "pending_question" not in st.session_state:
-        _show_welcome()
-        return
+    # The welcome gets its own slot. On the chat screen that slot holds an empty
+    # element, which removes the welcome at once; without it Streamlit leaves the
+    # welcome faded behind the chat until the first (slow) answer is done.
+    welcome_slot = st.empty()
+    chat_area = st.container()
 
-    for i, m in enumerate(messages):
-        with st.chat_message(m["role"]):
-            st.markdown(_md_safe(m["content"]))
-            if m["role"] == "assistant":
-                _show_sources(m.get("sources", []), i)
+    if not messages and "pending_question" not in st.session_state:
+        with welcome_slot.container():
+            _show_welcome()
+        return
 
     # Outside tabs and containers, st.chat_input is pinned to the bottom.
     typed = _input("ask")
     question = typed or st.session_state.pop("pending_question", None)
-    if not question:
-        return
 
-    messages.append({"role": "user", "content": question, "sources": []})
-    with st.chat_message("user"):
-        st.markdown(_md_safe(question))
+    with chat_area:
+        for i, m in enumerate(messages):
+            with st.chat_message(m["role"]):
+                st.markdown(_md_safe(m["content"]))
+                if m["role"] == "assistant":
+                    _show_sources(m.get("sources", []), i)
 
-    with st.chat_message("assistant"):
-        if warmup_running():
-            phrase = WARMUP_MESSAGE
-        else:
-            phrase = pick_phrase(st.session_state.get("last_phrase"))
-            st.session_state.last_phrase = phrase
-        with st.spinner(phrase):
-            wait_for_warmup()
-            result = safe_answer(question, answer)
-            # Save before drawing anything: a rerun can stop the script at the
-            # next st.* call, and the answer must not be lost from history.
+        if not question:
+            return
+
+        messages.append({"role": "user", "content": question, "sources": []})
+        with st.chat_message("user"):
+            st.markdown(_md_safe(question))
+
+        with st.chat_message("assistant"):
             i = len(messages)
-            messages.append(
-                {"role": "assistant", "content": result["answer"], "sources": result["sources"]}
-            )
-        st.markdown(_md_safe(result["answer"]))
-        _show_sources(result["sources"], i)
+            result = _answer_with_phrases(question, messages)
+            st.markdown(_md_safe(result["answer"]))
+            _show_sources(result["sources"], i)

@@ -101,3 +101,51 @@ def test_both_inputs_are_compact_and_lock_while_answering(app):
     for kwargs in seen:
         assert kwargs["submit_mode"] == "disable"
         assert "height" not in kwargs  # default one-line box
+
+
+def test_chat_run_blanks_the_welcome_slot_so_it_clears_at_once(app):
+    # The welcome has its own slot. On the chat screen that slot holds an empty
+    # element, which removes the welcome at once instead of leaving it faded
+    # behind the chat until the first (slow) answer is done.
+    app.setattr(chat_tab, "answer", lambda q: {"answer": "A fake answer.", "sources": []})
+
+    at = _ask("What is a moat?")
+
+    types = [c.type for c in at.main.children.values() if c.type != "html"]
+    assert types[0] == "empty"
+    assert len(types) == 2
+
+
+def test_phrases_rotate_while_the_library_loads(app):
+    checks = iter([True, True, True])
+    app.setattr(chat_tab, "warmup_running", lambda: next(checks, False))
+    app.setattr(chat_tab, "answer", lambda q: {"answer": "A fake answer.", "sources": []})
+    shown = []
+    real_pick = chat_tab.pick_phrase
+
+    def spy(previous, rng=None):
+        phrase = real_pick(previous, rng)
+        shown.append(phrase)
+        return phrase
+
+    app.setattr(chat_tab, "pick_phrase", spy)
+
+    at = _ask("What is a moat?")
+
+    assert not at.exception
+    # One phrase per loading tick, then one for the answer, never repeating.
+    assert len(shown) >= 3
+    assert all(a != b for a, b in zip(shown, shown[1:], strict=False))
+    assert at.session_state["last_phrase"] == shown[-1]
+
+
+def test_thinking_phrase_is_gone_once_the_answer_shows(app):
+    from src.ui.chat_support import THINKING_PHRASES
+
+    app.setattr(chat_tab, "answer", lambda q: {"answer": "A fake answer.", "sources": []})
+
+    at = _ask("What is a moat?")
+
+    texts = [m.value for m in at.markdown]
+    assert "A fake answer." in texts
+    assert not any(t in THINKING_PHRASES for t in texts)
