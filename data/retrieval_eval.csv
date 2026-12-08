@@ -19,3 +19,5 @@ How did Buffett get over being scared of speaking in public?,qa_pairs.csv:486;qa
 How high should gross profit be as a share of revenue for Buffett to see a moat?,ratio_qa.csv:3,Financial Ratios
 How much capital spending relative to net income will Buffett accept?,ratio_qa.csv:16,Financial Ratios
 Do Buffett's ratio rules work for analyzing a bank or an insurer?,ratio_qa.csv:17,Financial Ratios
+Can you give me a quick introduction to Warren Buffett?,qa_pairs.csv:602;qa_pairs.csv:603,Personal Life
+What kind of company is Berkshire Hathaway?,qa_pairs.csv:604,Personal Life

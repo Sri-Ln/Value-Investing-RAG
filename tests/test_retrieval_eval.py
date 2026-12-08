@@ -6,7 +6,7 @@ from src.rag.ingest import ALLOWED_LABELS, QA_FILES, load_qa
 
 def test_eval_set_shape():
     cases = load_eval()  # raises if an expected row doesn't exist
-    assert len(cases) == 20
+    assert len(cases) == 22
     assert {c["label"] for c in cases} == ALLOWED_LABELS
 
 
