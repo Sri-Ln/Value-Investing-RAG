@@ -1,8 +1,10 @@
-"""Scoped styles for the chat tab. Owner: UI.
+"""Styles for the chat page. Owner: UI. Injected only on the chat page.
 
-Every rule targets containers the chat tab names with `key=` (Streamlit renders
-them with the class `st-key-<key>`), so nothing else in the app changes. If a
-Streamlit update changes its markup, the pills fall back to plain buttons.
+Pill and card rules target containers the chat page names with `key=`
+(Streamlit renders them with the class `st-key-<key>`). Two page-level rules,
+hiding avatars and right-aligning the user's messages, use Streamlit's
+`data-testid` attributes because Streamlit has no option for either. If an
+update renames them, the page falls back to the default chat look.
 No Streamlit import here.
 """
 
@@ -86,6 +88,17 @@ _BASE = f"""
   border-top: 1px solid {_LINE};
   font-size: 0.72rem;
   color: {_REST_INK};
+}}
+[data-testid="stChatMessageAvatarUser"],
+[data-testid="stChatMessageAvatarAssistant"] {{ display: none; }}
+[data-testid="stChatMessage"] {{ background: transparent; padding: 0.25rem 0; }}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
+  width: fit-content;
+  max-width: 80%;
+  margin-left: auto;
+  padding: 0.6rem 1rem;
+  border-radius: 1.25rem;
+  background: {_REST_BG};
 }}
 @media (prefers-reduced-motion: reduce) {{
   {_PILL}, {_STARTER} {{ transition: none; }}

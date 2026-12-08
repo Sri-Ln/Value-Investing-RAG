@@ -4,6 +4,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.ui import chat_tab
+from src.ui.chat_support import WELCOME_TITLE
 
 SOURCES = [{"question": "What is a moat?", "answer": "A lasting edge.", "label": "Timing"}]
 
@@ -54,3 +55,26 @@ def test_answer_is_saved_before_anything_else_renders(app):
     messages = at.session_state["messages"]
     assert [m["role"] for m in messages] == ["user", "assistant"]
     assert messages[1] == {"role": "assistant", "content": "A fake answer.", "sources": SOURCES}
+
+
+def test_empty_chat_shows_centered_welcome(app):
+    at = AppTest.from_function(_script)
+    at.run()
+
+    assert not at.exception
+    assert len(at.chat_input) == 1
+    assert at.chat_input[0].key == "ask-welcome"
+    assert any(WELCOME_TITLE in m.value for m in at.markdown)
+    labels = [b.label for b in at.button]
+    assert labels[:1] == ["How does Buffett define risk?"]
+
+
+def test_question_from_welcome_input_is_answered_and_input_moves_down(app):
+    app.setattr(chat_tab, "answer", lambda q: {"answer": "A fake answer.", "sources": []})
+
+    at = AppTest.from_function(_script)
+    at.run()
+    at.chat_input(key="ask-welcome").set_value("What is a moat?").run()
+
+    assert [m["role"] for m in at.session_state["messages"]] == ["user", "assistant"]
+    assert [c.key for c in at.chat_input] == ["ask"]

@@ -41,3 +41,12 @@ def test_css_is_scoped_and_accessible():
         for selector in group.split(","):
             if "button" in selector:
                 assert "st-key-" in selector, selector.strip()
+
+
+def test_hides_avatars_and_bubbles_user_messages():
+    # The only page-level rules: Streamlit has no option to drop avatars or
+    # right-align the user's messages. Layout and centering are native.
+    css = chat_css()
+    assert '[data-testid="stChatMessageAvatarUser"]' in css
+    assert '[data-testid="stChatMessageAvatarAssistant"]' in css
+    assert ':has([data-testid="stChatMessageAvatarUser"])' in css

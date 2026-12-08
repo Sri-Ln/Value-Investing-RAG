@@ -7,6 +7,7 @@ from src.ui.chat_support import (
     INTRO,
     STARTER_QUESTIONS,
     WARMUP_MESSAGE,
+    WELCOME_TITLE,
     pick_phrase,
     safe_answer,
     short_label,
@@ -38,60 +39,69 @@ def _show_sources(sources: list[dict], i: int) -> None:
                     st.html(source_card_html(source))
 
 
-def _show_starters() -> None:
-    st.caption(INTRO)
-    with st.container(horizontal=True, key="starters"):
-        for n, question in enumerate(STARTER_QUESTIONS):
-            if st.button(question, key=f"starter-{n}"):
-                st.session_state.pending_question = question
-                st.rerun()
+PLACEHOLDER = "Ask about Buffett's investing"
+
+
+def _show_welcome() -> None:
+    """New chat: greeting, input and starter questions centered on the page."""
+    st.space("large")
+    st.space("large")
+    with st.container(key="welcome"):
+        st.markdown(f"## {WELCOME_TITLE}", text_alignment="center", anchors=False)
+        st.caption(INTRO, text_alignment="center")
+        typed = st.chat_input(PLACEHOLDER, key="ask-welcome")
+        with st.container(horizontal=True, key="starters", horizontal_alignment="center"):
+            for n, question in enumerate(STARTER_QUESTIONS):
+                if st.button(question, key=f"starter-{n}"):
+                    typed = question
+    if typed:
+        st.session_state.pending_question = typed
+        st.rerun()
 
 
 def render():
+    st.set_page_config(layout="centered")
     start_warmup()
     st.html(chat_css())
-    st.header("Ask about Warren Buffett's investing")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
     messages = st.session_state.messages
 
-    # Inside a tab, st.chat_input renders where it is called. Draw the chat into
-    # a container created first so the input stays below the conversation.
-    chat = st.container()
-    typed = st.chat_input("Ask about Buffett's investing")
+    if not messages and "pending_question" not in st.session_state:
+        _show_welcome()
+        return
+
+    for i, m in enumerate(messages):
+        with st.chat_message(m["role"]):
+            st.markdown(_md_safe(m["content"]))
+            if m["role"] == "assistant":
+                _show_sources(m.get("sources", []), i)
+
+    # Outside tabs and containers, st.chat_input is pinned to the bottom.
+    typed = st.chat_input(PLACEHOLDER, key="ask")
     question = typed or st.session_state.pop("pending_question", None)
+    if not question:
+        return
 
-    with chat:
-        for i, m in enumerate(messages):
-            with st.chat_message(m["role"]):
-                st.markdown(_md_safe(m["content"]))
-                if m["role"] == "assistant":
-                    _show_sources(m.get("sources", []), i)
+    messages.append({"role": "user", "content": question, "sources": []})
+    with st.chat_message("user"):
+        st.markdown(_md_safe(question))
 
-        if not question:
-            if not messages:
-                _show_starters()
-            return
-
-        messages.append({"role": "user", "content": question, "sources": []})
-        with st.chat_message("user"):
-            st.markdown(_md_safe(question))
-
-        with st.chat_message("assistant"):
-            if warmup_running():
-                phrase = WARMUP_MESSAGE
-            else:
-                phrase = pick_phrase(st.session_state.get("last_phrase"))
-                st.session_state.last_phrase = phrase
-            with st.spinner(phrase):
-                wait_for_warmup()
-                result = safe_answer(question, answer)
-                # Save before drawing anything: a rerun can stop the script at the
-                # next st.* call, and the answer must not be lost from history.
-                i = len(messages)
-                messages.append(
-                    {"role": "assistant", "content": result["answer"], "sources": result["sources"]}
-                )
-            st.markdown(_md_safe(result["answer"]))
-            _show_sources(result["sources"], i)
+    with st.chat_message("assistant"):
+        if warmup_running():
+            phrase = WARMUP_MESSAGE
+        else:
+            phrase = pick_phrase(st.session_state.get("last_phrase"))
+            st.session_state.last_phrase = phrase
+        with st.spinner(phrase):
+            wait_for_warmup()
+            result = safe_answer(question, answer)
+            # Save before drawing anything: a rerun can stop the script at the
+            # next st.* call, and the answer must not be lost from history.
+            i = len(messages)
+            messages.append(
+                {"role": "assistant", "content": result["answer"], "sources": result["sources"]}
+            )
+        st.markdown(_md_safe(result["answer"]))
+        _show_sources(result["sources"], i)

@@ -30,6 +30,7 @@ INTRO = (
     "Ask anything about how Warren Buffett invests. "
     "Answers come from our curated Q&A dataset, with sources."
 )
+WELCOME_TITLE = "What would you like to know about Buffett's investing?"
 # Picked so each one retrieves an on-topic pair from a different label.
 STARTER_QUESTIONS: tuple[str, ...] = (
     "How does Buffett define risk?",
