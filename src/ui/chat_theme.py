@@ -113,6 +113,7 @@ _BASE = f"""
   box-shadow: 0 1px 2px oklch(0 0 0 / 0.03), 0 4px 14px oklch(0 0 0 / 0.05);
   transition: border-color 160ms {_EASE}, box-shadow 160ms {_EASE};
 }}
+[data-testid="stBottomBlockContainer"] {{ padding-bottom: 20px; }}
 /* Pinned input (after the first question) is a little less rounded. */
 [data-testid="stBottomBlockContainer"] [data-testid="stChatInput"] > div {{
   border-radius: 1rem;

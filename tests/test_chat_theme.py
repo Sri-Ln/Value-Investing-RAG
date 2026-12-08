@@ -82,3 +82,8 @@ def test_pinned_input_is_less_rounded_than_welcome_input():
     assert "border-radius: 1.5rem" in _rule(css, '[data-testid="stChatInput"] > div')
     pinned = _rule(css, '[data-testid="stBottomBlockContainer"] [data-testid="stChatInput"] > div')
     assert "border-radius: 1rem" in pinned
+
+
+def test_pinned_input_sits_close_to_the_bottom():
+    css = chat_css()
+    assert "padding-bottom: 20px" in _rule(css, '[data-testid="stBottomBlockContainer"]')
