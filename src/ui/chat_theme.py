@@ -31,6 +31,11 @@ _FOCUS = "oklch(0.55 0.17 268)"
 _PRIMARY = "oklch(0.40 0.15 268)"
 _PRIMARY_SOFT = "oklch(0.955 0.025 268)"
 _EASE = "cubic-bezier(0.22, 1, 0.36, 1)"
+_INPUT_LINE = "oklch(0.91 0.004 268)"
+_INPUT_LINE_FOCUS = "oklch(0.82 0.006 268)"
+_SEND_BG = "oklch(0.93 0.004 268)"
+_SEND_BG_HOVER = "oklch(0.89 0.006 268)"
+_SEND_IDLE = "oklch(0.72 0.006 268)"
 
 _PILL = '[class*="st-key-src-"] button'
 _STARTER = '[class*="st-key-starters"] button'
@@ -101,12 +106,34 @@ _BASE = f"""
   background: {_REST_BG};
 }}
 [data-testid="stChatInput"] > div {{
+  background: #ffffff;
+  border: 1px solid {_INPUT_LINE};
   border-radius: 1.5rem;
   padding: 4px 6px 4px 16px;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.03), 0 4px 14px oklch(0 0 0 / 0.05);
+  transition: border-color 160ms {_EASE}, box-shadow 160ms {_EASE};
 }}
-[data-testid="stChatInputSubmitButton"] {{ border-radius: 999px; }}
+/* Pinned input (after the first question) is a little less rounded. */
+[data-testid="stBottomBlockContainer"] [data-testid="stChatInput"] > div {{
+  border-radius: 1rem;
+}}
+[data-testid="stChatInput"] > div:focus-within {{
+  border-color: {_INPUT_LINE_FOCUS};
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.04), 0 6px 18px oklch(0 0 0 / 0.07);
+}}
+[data-testid="stChatInputSubmitButton"] {{
+  border-radius: 0.6rem;
+  border: none;
+  background: {_SEND_BG};
+  color: {_INK};
+}}
+[data-testid="stChatInputSubmitButton"]:hover {{ background: {_SEND_BG_HOVER}; }}
+[data-testid="stChatInputSubmitButton"]:disabled {{
+  background: transparent;
+  color: {_SEND_IDLE};
+}}
 @media (prefers-reduced-motion: reduce) {{
-  {_PILL}, {_STARTER} {{ transition: none; }}
+  {_PILL}, {_STARTER}, [data-testid="stChatInput"] > div {{ transition: none; }}
 }}
 """
 

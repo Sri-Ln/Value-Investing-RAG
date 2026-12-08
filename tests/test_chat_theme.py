@@ -52,11 +52,22 @@ def test_hides_avatars_and_bubbles_user_messages():
     assert ':has([data-testid="stChatMessageAvatarUser"])' in css
 
 
-def test_chat_input_is_rounded_and_compact():
+def _rule(css: str, selector: str) -> str:
+    return css.split(selector + " {", 1)[1].split("}", 1)[0]
+
+
+def test_chat_input_is_subtle():
     css = chat_css()
-    assert '[data-testid="stChatInput"] > div' in css
-    assert "border-radius: 1.5rem" in css
-    assert '[data-testid="stChatInputSubmitButton"]' in css
+    box = _rule(css, '[data-testid="stChatInput"] > div')
+    assert "background: #ffffff" in box
+    assert "box-shadow:" in box
+    # Focus darkens the border a little instead of the app's navy primary.
+    focus = _rule(css, '[data-testid="stChatInput"] > div:focus-within')
+    assert "border-color:" in focus and "263d97" not in focus
+    # Send button: quiet when empty, a soft grey once there is text.
+    send = _rule(css, '[data-testid="stChatInputSubmitButton"]')
+    assert "border-radius: 0.6rem" in send
+    assert '[data-testid="stChatInputSubmitButton"]:disabled' in css
 
 
 def test_user_bubble_is_tight():
@@ -64,3 +75,10 @@ def test_user_bubble_is_tight():
     bubble = css.split(':has([data-testid="stChatMessageAvatarUser"]) {', 1)[1].split("}", 1)[0]
     assert "border-radius: 0.75rem" in bubble
     assert "padding: 0.35rem 0.75rem" in bubble
+
+
+def test_pinned_input_is_less_rounded_than_welcome_input():
+    css = chat_css()
+    assert "border-radius: 1.5rem" in _rule(css, '[data-testid="stChatInput"] > div')
+    pinned = _rule(css, '[data-testid="stBottomBlockContainer"] [data-testid="stChatInput"] > div')
+    assert "border-radius: 1rem" in pinned
