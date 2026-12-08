@@ -70,8 +70,16 @@ def test_returns_llm_answer_and_sources(groq):
     assert result == {
         "answer": groq.reply,
         "sources": [
-            {"question": "How does Buffett define risk?", "label": "Risk Management"},
-            {"question": "What is an economic moat?", "label": "Strategy Development"},
+            {
+                "question": "How does Buffett define risk?",
+                "answer": "Risk comes from not knowing what you're doing.",
+                "label": "Risk Management",
+            },
+            {
+                "question": "What is an economic moat?",
+                "answer": "A durable competitive advantage that protects profits.",
+                "label": "Strategy Development",
+            },
         ],
     }
 

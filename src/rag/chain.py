@@ -49,12 +49,14 @@ def _ask_llm(prompt: str, api_key: str) -> str:
 
 
 def answer(question: str) -> dict:
-    """Returns {"answer": str, "sources": list[dict]}; each source has question, label."""
+    """Returns {"answer": str, "sources": list[dict]}; each source has question, answer, label."""
     # GroqError is the base of every Groq SDK error: auth, rate limit, timeout, network
     from groq import AuthenticationError, GroqError
 
     hits = retrieve(question)
-    sources = [{"question": h["question"], "label": h["label"]} for h in hits]
+    sources = [
+        {"question": h["question"], "answer": h["answer"], "label": h["label"]} for h in hits
+    ]
 
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
