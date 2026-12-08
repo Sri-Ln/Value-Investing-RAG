@@ -40,6 +40,13 @@ def _show_sources(sources: list[dict], i: int) -> None:
 
 
 PLACEHOLDER = "Ask about Buffett's investing"
+INPUT_HEIGHT = 96  # px; room for a two-line question
+
+
+def _input(key: str):
+    # "disable" locks the input until the answer is drawn, so a second
+    # question cannot interrupt the first.
+    return st.chat_input(PLACEHOLDER, key=key, height=INPUT_HEIGHT, submit_mode="disable")
 
 
 def _show_welcome() -> None:
@@ -49,7 +56,7 @@ def _show_welcome() -> None:
     with st.container(key="welcome"):
         st.markdown(f"## {WELCOME_TITLE}", text_alignment="center", anchors=False)
         st.caption(INTRO, text_alignment="center")
-        typed = st.chat_input(PLACEHOLDER, key="ask-welcome")
+        typed = _input("ask-welcome")
         with st.container(horizontal=True, key="starters", horizontal_alignment="center"):
             for n, question in enumerate(STARTER_QUESTIONS):
                 if st.button(question, key=f"starter-{n}"):
@@ -79,7 +86,7 @@ def render():
                 _show_sources(m.get("sources", []), i)
 
     # Outside tabs and containers, st.chat_input is pinned to the bottom.
-    typed = st.chat_input(PLACEHOLDER, key="ask")
+    typed = _input("ask")
     question = typed or st.session_state.pop("pending_question", None)
     if not question:
         return

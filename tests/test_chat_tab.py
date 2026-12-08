@@ -78,3 +78,26 @@ def test_question_from_welcome_input_is_answered_and_input_moves_down(app):
 
     assert [m["role"] for m in at.session_state["messages"]] == ["user", "assistant"]
     assert [c.key for c in at.chat_input] == ["ask"]
+
+
+def test_both_inputs_are_tall_and_lock_while_answering(app):
+    import streamlit as st
+
+    seen = []
+    real = st.chat_input
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs)
+        return real(*args, **kwargs)
+
+    app.setattr(st, "chat_input", spy)
+    app.setattr(chat_tab, "answer", lambda q: {"answer": "A fake answer.", "sources": []})
+
+    at = AppTest.from_function(_script)
+    at.run()
+    at.chat_input(key="ask-welcome").set_value("What is a moat?").run()
+
+    assert {k["key"] for k in seen} == {"ask-welcome", "ask"}
+    for kwargs in seen:
+        assert kwargs["submit_mode"] == "disable"
+        assert kwargs["height"] == chat_tab.INPUT_HEIGHT
