@@ -4,6 +4,7 @@ No Streamlit here. Heavy libraries are imported inside functions so the
 loader can be tested without them.
 """
 
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,9 +27,12 @@ REQUIRED = ["questions", "answers", "label"]
 
 
 def load_qa(path) -> pd.DataFrame:
-    """Normalize headers, then validate.
+    """Normalize headers, then validate (lenient).
 
-    Raises ValueError naming the file and CSV line number (header = line 1).
+    A missing column or a file with no valid rows raises ValueError. A bad row (empty
+    value or unknown label) is skipped with a warning naming the file and CSV line
+    (header = line 1), so one stray row can't take the chatbot down.
+    The index is kept as-is, so `index + 2` is still the CSV line of every row.
     Question/answer text is only stripped of surrounding whitespace, never otherwise changed.
     """
     df = pd.read_csv(path, encoding="utf-8-sig")  # handles BOM
@@ -42,15 +46,17 @@ def load_qa(path) -> pd.DataFrame:
     for c in REQUIRED:
         df[c] = df[c].astype("string").str.strip()
 
-    empty = df[df[REQUIRED].isna().any(axis=1) | (df[REQUIRED] == "").any(axis=1)]
-    if not empty.empty:
-        lines = ", ".join(f"line {i + 2}" for i in empty.index)
-        raise ValueError(f"{path}: empty values -> {lines}")
+    is_empty = (df[REQUIRED].isna() | (df[REQUIRED] == "")).any(axis=1)
+    is_bad_label = ~is_empty & ~df["label"].isin(ALLOWED_LABELS)
 
-    bad = df[~df["label"].isin(ALLOWED_LABELS)]
-    if not bad.empty:
-        rows = ", ".join(f"line {i + 2}: '{lab}'" for i, lab in bad["label"].items())
-        raise ValueError(f"{path}: unknown labels -> {rows}")
+    for i in df.index[is_empty]:
+        warnings.warn(f"{path}: skipping line {i + 2}: empty value", stacklevel=2)
+    for i, lab in df.loc[is_bad_label, "label"].items():
+        warnings.warn(f"{path}: skipping line {i + 2}: unknown label '{lab}'", stacklevel=2)
+
+    df = df[~(is_empty | is_bad_label)]
+    if df.empty:
+        raise ValueError(f"{path}: no valid rows")
 
     return df[REQUIRED]
 
