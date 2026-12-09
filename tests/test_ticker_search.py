@@ -130,3 +130,25 @@ def test_resolve_name_ignores_spaces_and_punctuation():
     assert resolve("paloalto", companies, boom) == Resolution("PANW", [])
     assert resolve("alto networks", companies, boom) == Resolution("PANW", [])
     assert resolve("cocacola", companies, boom) == Resolution("KO", [])
+
+
+SNAP_ON = pd.DataFrame({"symbol": ["SNA", "F"], "name": ["Snap-on", "Ford Motor Company"]})
+SNAP = [("SNAP", "Snap Inc."), ("SNA", "Snap-on Incorporated")]
+
+
+def test_exact_ticker_in_capitals_beats_a_list_name():
+    # "SNAP" starts "Snap-on" (SNA), but typed in capitals it means the ticker
+    assert resolve("SNAP", SNAP_ON, lambda t: SNAP) == Resolution("SNAP", [])
+
+
+def test_lowercase_word_matching_a_name_and_a_ticker_offers_both():
+    result = resolve("snap", SNAP_ON, lambda t: SNAP)
+    assert result.ticker is None
+    assert ("SNA", "Snap-on") in result.choices and ("SNAP", "Snap Inc.") in result.choices
+    ford = resolve("Ford", SNAP_ON, lambda t: [("FORD", "Forward Industries")])
+    assert ford.choices == [("F", "Ford Motor Company"), ("FORD", "Forward Industries")]
+
+
+def test_exact_symbol_anywhere_in_results_loads():
+    found = [("NETS", "Netsol"), ("NET", "Cloudflare, Inc.")]
+    assert resolve("NET", COMPANIES, lambda t: found) == Resolution("NET", [])

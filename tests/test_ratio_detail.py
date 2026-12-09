@@ -115,3 +115,19 @@ def test_chart_fixes_year_order_oldest_first():
 def test_chart_axis_in_the_ratios_unit(name, fmt):
     spec = trend_chart(name, _series([0.5, 0.8])).to_dict()
     assert _line(spec)["encoding"]["y"]["axis"]["format"] == fmt
+
+
+def test_two_periods_in_one_calendar_year_keep_distinct_labels():
+    # 52/53-week years: periods ending 2022-01-01 and 2022-12-31 are both "FY22"
+    cols = [pd.Timestamp("2022-12-31"), pd.Timestamp("2022-01-01")]
+    df = pd.DataFrame([[1.0, 2.0]], index=["Total Revenue"], columns=cols)
+    out = statement_view(df, [])
+    assert out.columns.is_unique
+    assert list(out.columns) == ["Row", "2022-12", "2022-01"]
+    s = pd.Series([0.41, 0.45], index=["2022-01-01", "2022-12-31"])
+    spec = trend_chart("Gross Margin", s).to_dict()
+    assert _line(spec)["encoding"]["x"]["sort"] == ["2022-01", "2022-12"]
+
+
+def test_rate_rows_are_percentages():
+    assert cell("Tax Rate For Calcs", 0.21) == "21.0%"

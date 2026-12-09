@@ -86,24 +86,29 @@ def resolve(
     companies: pd.DataFrame,
     search_fn: Callable[[str], list[tuple[str, str]]],
 ) -> Resolution:
-    """Listed symbol -> load it. One listed name -> load it; several -> offer them.
-    Else search Yahoo: exact symbol loads, otherwise offer the matches.
+    """Listed symbol -> load it. Otherwise ask Yahoo too:
+    - an exact Yahoo symbol loads, unless the text also starts a listed name and wasn't
+      typed in capitals ("Ford" is Ford Motor, not FORD), then both are offered;
+    - one listed name loads, several are offered; else Yahoo's matches are offered.
     No matches or a search failure -> try the text as a ticker."""
     listed = match_listed(text, companies)
     if listed:
         return Resolution(listed)
     named = match_names(text, companies)
-    if len(named) == 1:
-        return Resolution(named[0][0])
-    if named:
-        return Resolution(None, named)
     typed = normalize(text)
     try:
         found = search_fn(text.strip())
     except Exception:
+        found = []
+    exact = next(((sym, name) for sym, name in found if sym == typed), None)
+    if exact and (not named or text.strip() == text.strip().upper()):
         return Resolution(typed)
+    if exact:
+        return Resolution(None, [*named[: MAX_CHOICES - 1], exact])
+    if len(named) == 1:
+        return Resolution(named[0][0])
+    if named:
+        return Resolution(None, named)
     if not found:
-        return Resolution(typed)
-    if found[0][0] == typed:
         return Resolution(typed)
     return Resolution(None, found)

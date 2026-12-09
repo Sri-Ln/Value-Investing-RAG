@@ -65,6 +65,15 @@ def fy_label(period) -> str:
     return "FY" + str(period)[2:4]
 
 
+def fy_labels(periods) -> list[str]:
+    """FY labels, or year-month for all when two periods end in the same calendar year
+    (52/53-week fiscal years), so columns and chart points stay distinct."""
+    labels = [fy_label(p) for p in periods]
+    if len(set(labels)) < len(labels):
+        return [str(p)[:7] for p in periods]
+    return labels
+
+
 def pass_count(name: str, series: pd.Series) -> tuple[int, int]:
     """(years that pass, years with a value)."""
     years = series.dropna()
@@ -75,6 +84,8 @@ def cell(label: str, value) -> str:
     """A statement value as text: dollars, EPS in dollars and cents, or a share count."""
     if value is None or pd.isna(value):
         return "—"
+    if "Rate" in label:  # e.g. Tax Rate For Calcs
+        return f"{value:.1%}"
     if "EPS" in label:
         return f"${value:.2f}"
     if "Share" in label or "Number" in label:
@@ -89,7 +100,7 @@ def statement_view(df: pd.DataFrame, pinned: list[str]) -> pd.DataFrame:
     df = pd.concat([df.loc[pinned], df.drop(index=pinned)])
     out = pd.DataFrame(
         [[cell(label, v) for v in row] for label, row in df.iterrows()],
-        columns=[fy_label(c) for c in df.columns],
+        columns=fy_labels(df.columns),
     )
     out.insert(0, "Row", list(df.index))
     return out
@@ -102,7 +113,7 @@ def trend_chart(name: str, series: pd.Series) -> alt.LayerChart | None:
         return None
     data = pd.DataFrame(
         {
-            "fy": [fy_label(p) for p in s.index],
+            "fy": fy_labels(s.index),
             "period": [str(p)[:10] for p in s.index],
             "value": s.values,
             "shown": [format_value(name, v) for v in s.values],
