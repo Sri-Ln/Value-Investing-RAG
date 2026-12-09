@@ -226,9 +226,9 @@ def _statements(r, used: list[str], statements) -> None:
         st.caption(f"Highlighted and moved to the top: the rows {r.name} uses.")
 
 
-@st.fragment
 def _ratio_explorer(ticker: str, statements) -> None:
-    """Ratio table, detail card and statements. A ratio click reruns only this part."""
+    """Ratio table, detail card and statements. Not an st.fragment: a fragment inside the
+    st.empty slot that swaps skeleton for page blanks the page in the browser."""
     ratios = compute_ratios(statements)
     left, right = st.columns([5, 6], gap="large")
     with left:
@@ -279,8 +279,6 @@ def render():
         slot.empty()
         st.error("Couldn't reach the market data service. Please try again in a minute.")
         return
-    # Draw the page after the cleared slot, not inside it: a fragment inside a replaced
-    # st.empty breaks in the browser ("Bad delta path").
-    slot.empty()
-    _results(ticker, statements)
+    with slot.container():  # replaces the skeleton in place, so nothing below jumps
+        _results(ticker, statements)
     st.session_state._shown = ticker
