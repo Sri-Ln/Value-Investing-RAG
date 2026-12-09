@@ -4,6 +4,7 @@ A built-in list (S&P 500, data/tickers.csv) gives instant matches. Anything not 
 it is looked up once on Yahoo by name. No Streamlit here; dashboard_tab.py caches.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +45,30 @@ def match_listed(text: str, companies: pd.DataFrame) -> str | None:
     return symbol if symbol in set(companies["symbol"]) else None
 
 
+def _compact(text: str) -> str:
+    """Lower case, letters and digits only: "Palo Alto" and "paloalto" compare equal."""
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def _name_matches(query: str, name: str) -> bool:
+    """True when the name, read from the start of any word, begins with the query."""
+    return any(_compact(name[m.start() :]).startswith(query) for m in re.finditer(r"\b\w", name))
+
+
+def match_names(text: str, companies: pd.DataFrame) -> list[tuple[str, str]]:
+    """Listed companies whose name has a word starting with the text ("coca", "bank").
+    Spaces and punctuation are ignored, so "paloalto" finds Palo Alto Networks."""
+    query = _compact(text)
+    if not query:
+        return []
+    hits = [
+        (symbol, name)
+        for symbol, name in zip(companies["symbol"], companies["name"], strict=True)
+        if _name_matches(query, name)
+    ]
+    return hits[:MAX_CHOICES]
+
+
 def search_yahoo(text: str, search=yf.Search, limit: int = MAX_CHOICES) -> list[tuple[str, str]]:
     """US stocks matching a name or symbol: no ETFs, no foreign listings (".SA", ".TO")."""
     quotes = search(text, max_results=10, news_count=0).quotes
@@ -61,11 +86,17 @@ def resolve(
     companies: pd.DataFrame,
     search_fn: Callable[[str], list[tuple[str, str]]],
 ) -> Resolution:
-    """Listed -> load it. Else search by name: exact symbol loads, otherwise offer
-    the matches. No matches or a search failure -> try the text as a ticker."""
+    """Listed symbol -> load it. One listed name -> load it; several -> offer them.
+    Else search Yahoo: exact symbol loads, otherwise offer the matches.
+    No matches or a search failure -> try the text as a ticker."""
     listed = match_listed(text, companies)
     if listed:
         return Resolution(listed)
+    named = match_names(text, companies)
+    if len(named) == 1:
+        return Resolution(named[0][0])
+    if named:
+        return Resolution(None, named)
     typed = normalize(text)
     try:
         found = search_fn(text.strip())

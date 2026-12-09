@@ -55,8 +55,10 @@ def _script():
 @pytest.fixture(autouse=True)
 def clear_cache():
     dashboard_tab.load_statements.clear()
+    dashboard_tab.search_companies.clear()
     yield
     dashboard_tab.load_statements.clear()
+    dashboard_tab.search_companies.clear()
 
 
 def test_bad_ticker_shows_friendly_error(monkeypatch):
@@ -81,4 +83,70 @@ def test_good_ticker_shows_ratios_and_statements(monkeypatch):
     assert not at.exception
     assert not at.error
     assert len(at.dataframe) == 2  # ratio table + income statement
-    assert len(at.info) == 2  # empty balance sheet and cash flow
+    # one fiscal period: "not enough periods for trends", empty balance sheet, empty cash flow
+    assert len(at.info) == 3
+
+
+def _one_period():
+    col = pd.Timestamp("2024-09-30")
+    income = pd.DataFrame({col: [100.0, 50.0]}, index=["Total Revenue", "Gross Profit"])
+    return {"income": income, "balance": pd.DataFrame(), "cashflow": pd.DataFrame()}
+
+
+@pytest.fixture
+def loaded(monkeypatch):
+    """Records every ticker the dashboard loads; Yahoo search returns Duolingo."""
+    calls = []
+
+    def fake_get(ticker):
+        calls.append(ticker)
+        return _one_period()
+
+    monkeypatch.setattr(dashboard_tab, "get_statements", fake_get)
+    monkeypatch.setattr(dashboard_tab, "search_yahoo", lambda text: [("DUOL", "Duolingo, Inc.")])
+    return calls
+
+
+def test_default_loads_aapl(loaded):
+    at = AppTest.from_function(_script).run()
+    assert not at.exception
+    assert loaded[-1] == "AAPL"
+    assert at.selectbox(key="picker").value == "AAPL · Apple Inc."
+
+
+def test_analyze_button_present(loaded):
+    at = AppTest.from_function(_script).run()
+    assert at.button(key="analyze").label == "Analyze"
+
+
+def test_suggestion_button_loads_ticker(loaded):
+    at = AppTest.from_function(_script).run()
+    labels = [b.label for b in at.button if b.key and b.key.startswith("suggest-")]
+    assert [lbl.split(" · ")[0] for lbl in labels] == dashboard_tab.SUGGESTED
+    at.button(key="suggest-KO").click().run()
+    assert not at.exception
+    assert loaded[-1] == "KO"
+    assert at.selectbox(key="picker").value == "KO · Coca-Cola Company"
+
+
+def test_listed_pick_loads_ticker(loaded):
+    at = AppTest.from_function(_script).run()
+    at.selectbox(key="picker").select("BRK-B · Berkshire Hathaway").run()
+    assert loaded[-1] == "BRK-B"
+
+
+def test_off_list_name_shows_did_you_mean(loaded):
+    # AppTest can't type a new option into a selectbox, so start the session with
+    # "duolingo" already typed and submit it with Analyze (the path Enter takes too).
+    at = AppTest.from_function(_script)
+    for key, value in {"ticker": "AAPL", "found": {}, "choices": [], "picker": "duolingo"}.items():
+        at.session_state[key] = value
+    at.run()
+    at.button(key="analyze").click().run()
+    assert not at.exception
+    assert loaded[-1] == "AAPL"  # nothing new loaded yet
+    assert any("Did you mean" in c.value for c in at.caption)
+    at.button(key="choice-DUOL").click().run()
+    assert loaded[-1] == "DUOL"
+    assert at.selectbox(key="picker").value == "DUOL · Duolingo, Inc."
+    assert not any("Did you mean" in c.value for c in at.caption)

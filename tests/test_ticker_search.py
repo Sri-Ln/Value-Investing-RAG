@@ -90,3 +90,43 @@ def test_real_csv_loads():
     assert len(df) > 450
     assert {"AAPL", "BRK-B", "KO"} <= set(df.symbol)
     assert list(df.columns) == ["symbol", "name"]
+
+
+NAMED = pd.DataFrame(
+    {
+        "symbol": ["KO", "BAC", "C", "F", "META"],
+        "name": [
+            "Coca-Cola Company",
+            "Bank of America",
+            "Citigroup",
+            "Ford Motor Company",
+            "Meta Platforms",
+        ],
+    }
+)
+
+
+def test_resolve_one_listed_name_loads_without_search():
+    assert resolve("coca", NAMED, boom) == Resolution("KO", [])
+    assert resolve("Ford", NAMED, boom) == Resolution("F", [])
+
+
+def test_resolve_name_matches_word_starts_only():
+    # "ola" is inside "Coca-Cola" but starts no word, so it's not a list match
+    assert resolve("ola", NAMED, lambda t: []) == Resolution("OLA", [])
+
+
+def test_resolve_several_listed_names_offer_choices_without_search():
+    both = pd.concat([NAMED, pd.DataFrame({"symbol": ["BK"], "name": ["Bank of New York Mellon"]})])
+    assert resolve("bank", both, boom) == Resolution(
+        None, [("BAC", "Bank of America"), ("BK", "Bank of New York Mellon")]
+    )
+
+
+def test_resolve_name_ignores_spaces_and_punctuation():
+    companies = pd.DataFrame(
+        {"symbol": ["PANW", "KO"], "name": ["Palo Alto Networks", "Coca-Cola Company"]}
+    )
+    assert resolve("paloalto", companies, boom) == Resolution("PANW", [])
+    assert resolve("alto networks", companies, boom) == Resolution("PANW", [])
+    assert resolve("cocacola", companies, boom) == Resolution("KO", [])
