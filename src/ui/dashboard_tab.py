@@ -6,7 +6,8 @@ import streamlit as st
 
 from src.fundamentals.fetch import get_statements
 from src.fundamentals.ratios import compute_ratios
-from src.ui.dashboard_support import ratio_table, score, statement_table
+from src.ui.dashboard_support import ratio_table, statement_table
+from src.ui.scorecard import render_scorecard, render_trends
 
 log = logging.getLogger(__name__)
 
@@ -25,9 +26,8 @@ def load_statements(ticker: str):
 
 
 def _show_ratios(ticker: str, ratios) -> None:
-    passed, evaluated = score(ratios)
     st.subheader(f"{ticker}: Warren Buffett's key financial ratios")
-    st.caption(f"Passes {passed} of {evaluated} rules that could be evaluated (N/A not counted).")
+    render_scorecard(ratios)
     table = ratio_table(ratios)
     styled = table.style.map(lambda v: RESULT_COLORS.get(v, ""), subset=["Result"])
     st.dataframe(
@@ -70,6 +70,8 @@ def render():
         st.error("Couldn't reach the market data service. Please try again in a minute.")
         return
 
-    _show_ratios(ticker, compute_ratios(statements))
+    ratios = compute_ratios(statements)
+    _show_ratios(ticker, ratios)
+    render_trends(statements, ratios)
     for key, title in STATEMENTS:
         _show_statement(title, statements.get(key))
