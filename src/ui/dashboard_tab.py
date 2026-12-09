@@ -7,7 +7,7 @@ import streamlit as st
 
 from src.fundamentals.fetch import ALIASES, get_statements
 from src.fundamentals.history import ratio_history
-from src.fundamentals.ratios import compute_ratios
+from src.fundamentals.ratios import compute_ratios, estimate_eps
 from src.fundamentals.rules import RULES
 from src.ui.chat_theme import chat_css
 from src.ui.dashboard_support import format_value, ratio_table, result_text
@@ -36,6 +36,17 @@ CARD_HEIGHT = 620  # px, the detail card's skeleton
 HEAD_ROW = {"spec": [5, 6], "gap": "large", "vertical_alignment": "center"}
 DEFAULT_TICKER = "AAPL"
 SUGGESTED = ["BRK-B", "AAPL", "KO", "AXP", "BAC", "CVX"]  # companies Buffett owns
+EPS_NOTE = (
+    "Yahoo Finance doesn't report EPS for {ticker}, so it's estimated as net income ÷ "
+    "year-end shares outstanding. That runs about 1–2% high for companies that buy back "
+    "stock, which barely moves the year-over-year growth."
+)
+DISCLAIMER = (
+    "Buffett's financial statement rules of thumb screen for business quality. They aren't a "
+    "buy or sell signal on their own: Buffett also weighs whether he understands the business, "
+    "how good its management is, and the price paid. Data comes from Yahoo Finance via "
+    "yfinance and can be incomplete or delayed. For education only, not investment advice."
+)
 
 
 @st.cache_data(ttl=3 * 3600, show_spinner=False)
@@ -133,7 +144,7 @@ def _ticker_input() -> str | None:
 
 def _ratio_table(ratios) -> int:
     """All 14 ratios; click any cell to pick its row. Returns the picked row index."""
-    table = ratio_table(ratios)[["Ratio", "Value", "Result"]]
+    table = ratio_table(ratios)[["Ratio", "Value", "Rule", "Result"]]
     event = st.dataframe(
         table.style.map(lambda v: RESULT_COLORS.get(v, ""), subset=["Result"]),
         width="stretch",
@@ -182,19 +193,29 @@ def _detail_card(ticker: str, r, statements, history) -> list[str]:
 
         st.markdown("**How it's calculated**")
         st.caption(RULES[r.name][1])
+        estimate = estimate_eps(statements) if r.name == "EPS Growth" and not found else None
+        if estimate is not None:
+            _source_rows(statement_view(estimate.dropna(axis=1, how="all"), []))
+            st.caption(EPS_NOTE.format(ticker=ticker))
+            st.caption("Source: Income statement (highlighted below) and balance sheet.")
+            return [estimate.index[0]]  # the net income row, on the income statement
         if found:
-            st.dataframe(
-                statement_view(df.loc[found], found),
-                width="stretch",
-                hide_index=True,
-                column_config={"Row": st.column_config.TextColumn(width="medium")},
-            )
+            _source_rows(statement_view(df.loc[found], found))
         missing = [item for item, label in zip(items, labels, strict=True) if not label]
         if missing:
             st.caption(_missing_note(ticker, r.name, missing))
         where = STATEMENT_NAMES[statement]
         st.caption(f"Source: {where}, highlighted below." if found else f"Source: {where}.")
     return found
+
+
+def _source_rows(table: pd.DataFrame) -> None:
+    st.dataframe(
+        table,
+        width="stretch",
+        hide_index=True,
+        column_config={"Row": st.column_config.TextColumn(width="medium")},
+    )
 
 
 def _statements(r, used: list[str], statements) -> None:
@@ -245,7 +266,7 @@ def _skeleton() -> None:
     """Animated placeholders in the page's shape while a new company loads (no CSS)."""
     head = st.columns(**HEAD_ROW)
     head[0].skeleton(height=40)  # company heading
-    head[1].skeleton(height=100)  # summary tiles
+    head[1].skeleton(height=142)  # summary tiles + coverage note (measured in the browser)
     body = st.columns([5, 6], gap="large")
     body[0].skeleton(height=(len(RULES) + 1) * ROW_HEIGHT + 3)  # ratio table
     body[1].skeleton(height=CARD_HEIGHT)  # detail card
@@ -262,6 +283,12 @@ def _results(ticker: str, statements) -> None:
 
 
 def render():
+    _page()
+    st.divider()
+    st.caption(DISCLAIMER)
+
+
+def _page():
     ticker = _ticker_input()
     if not ticker:
         if not st.session_state.choices:

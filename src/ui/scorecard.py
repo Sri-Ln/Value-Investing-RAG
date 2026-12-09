@@ -29,3 +29,17 @@ def render_scorecard(ratios: list[RatioResult]) -> None:
         with col.container(border=True, gap=None):
             st.markdown(f":{color}[{label}]")
             st.subheader(f":{color}[{value}]", anchor=False)  # anchor=False: no link icon
+    # Always shown, so the tile row has the same height for every company
+    st.caption(coverage_note(counts, len(ratios)))
+
+
+def coverage_note(counts: dict[str, int], total: int) -> str:
+    """Why "Rules passed" counts only checked rules: N/A is neither a pass nor a fail."""
+    missing = counts["N/A"]
+    if not missing:
+        return f"All {total} rules could be checked."
+    rules = "rule" if missing == 1 else "rules"
+    return (
+        f"{missing} of {total} {rules} couldn't be checked (data not reported or ratio not "
+        "calculable), so they don't count toward the score."
+    )

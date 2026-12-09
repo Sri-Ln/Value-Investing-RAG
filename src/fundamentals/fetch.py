@@ -19,6 +19,9 @@ ALIASES = {
     "pretax": ["Pretax Income"],
     "net_income": ["Net Income", "Net Income Common Stockholders"],
     "eps": ["Basic EPS", "Diluted EPS"],
+    # EPS estimate inputs, for when yfinance returns no EPS rows (see ratios.estimate_eps)
+    "common_net_income": ["Net Income Common Stockholders"],
+    "shares": ["Ordinary Shares Number"],
     "cash": ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"],
     "current_debt": ["Current Debt", "Current Debt And Capital Lease Obligation"],
     "total_debt": ["Total Debt"],

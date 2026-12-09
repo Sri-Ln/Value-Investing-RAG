@@ -147,6 +147,29 @@ def test_ratio_on_missing_statement_says_not_reported(monkeypatch):
     assert "No cash flow reported" in text
 
 
+def test_estimated_eps_shows_its_inputs(monkeypatch):
+    statements = _three_periods()
+    statements["income"].loc["Net Income Common Stockholders"] = [120.0, 100.0, 90.0]
+    statements["balance"].loc["Ordinary Shares Number"] = [10.0, 10.0, 10.0]
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: statements)
+    at = AppTest.from_function(_script)
+    at.session_state["picked"] = list(dashboard_tab.RATIO_INPUTS).index("EPS Growth")
+    at.run()
+    assert not at.exception
+    text = _text(at)
+    assert "doesn't report EPS for AAPL, so it's estimated" in text
+    assert "Not reported by AAPL" not in text
+    rows = at.dataframe[1].value["Row"].tolist()  # the card's source rows
+    assert rows == ["Net Income Common Stockholders", "Ordinary Shares Number", "EPS (estimated)"]
+    assert at.session_state["stmt-pick"] == "Income statement"
+
+
+def test_coverage_note_and_disclaimer_footer(monkeypatch):
+    text = _text(_detail_app(monkeypatch))
+    assert "couldn't be checked" in text
+    assert "not investment advice" in text
+
+
 def _one_period():
     col = pd.Timestamp("2024-09-30")
     income = pd.DataFrame({col: [100.0, 50.0]}, index=["Total Revenue", "Gross Profit"])
