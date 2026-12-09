@@ -82,9 +82,69 @@ def test_good_ticker_shows_ratios_and_statements(monkeypatch):
     at = AppTest.from_function(_script).run()
     assert not at.exception
     assert not at.error
-    assert len(at.dataframe) == 2  # ratio table + income statement
-    # one fiscal period: "not enough periods for trends", empty balance sheet, empty cash flow
-    assert len(at.info) == 3
+    assert len(at.dataframe) == 3  # ratio table, Gross Margin's source rows, income statement
+    assert any("Not enough years" in c.value for c in at.caption)  # one fiscal period
+
+
+def _three_periods():
+    cols = [pd.Timestamp(f"{y}-09-30") for y in (2025, 2024, 2023)]
+    income = pd.DataFrame(
+        [[400.0, 380.0, 360.0], [180.0, 170.0, 150.0]],
+        index=["Total Revenue", "Gross Profit"],
+        columns=cols,
+    )
+    balance = pd.DataFrame(
+        [[60.0, 50.0, 40.0], [20.0, 25.0, 30.0]],
+        index=["Cash And Cash Equivalents", "Current Debt"],
+        columns=cols,
+    )
+    return {"income": income, "balance": balance, "cashflow": pd.DataFrame()}
+
+
+def _detail_app(monkeypatch, picked=None):
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: _three_periods())
+    at = AppTest.from_function(_script)
+    if picked is not None:
+        at.session_state["picked"] = picked
+    return at.run()
+
+
+def _text(at):
+    return " ".join(m.value for m in [*at.markdown, *at.caption, *at.subheader, *at.info])
+
+
+def test_heading_and_summary_tiles(monkeypatch):
+    at = _detail_app(monkeypatch)
+    assert not at.exception
+    text = _text(at)
+    assert "Apple Inc. (AAPL)" in text
+    for label in ("Rules passed", "Pass", "Fail", "N/A"):
+        assert f"[{label}]" in text
+
+
+def test_default_detail_is_gross_margin_on_income_statement(monkeypatch):
+    at = _detail_app(monkeypatch)
+    text = _text(at)
+    assert "Gross Margin" in text and "How it's calculated" in text
+    assert at.session_state["stmt-pick"] == "Income statement"
+    assert len(at.dataframe) == 3  # ratio table, source rows, statement
+
+
+def test_picked_ratio_switches_card_and_statement(monkeypatch):
+    names = [r for r in dashboard_tab.RATIO_INPUTS]
+    at = _detail_app(monkeypatch, picked=names.index("Cash > Debt"))
+    assert not at.exception
+    assert "Cash > Debt" in _text(at)
+    assert at.session_state["stmt-pick"] == "Balance sheet"
+
+
+def test_ratio_on_missing_statement_says_not_reported(monkeypatch):
+    names = [r for r in dashboard_tab.RATIO_INPUTS]
+    at = _detail_app(monkeypatch, picked=names.index("CapEx Margin"))
+    assert not at.exception
+    text = _text(at)
+    assert "Not reported by AAPL" in text
+    assert "No cash flow reported" in text
 
 
 def _one_period():
@@ -150,3 +210,14 @@ def test_off_list_name_shows_did_you_mean(loaded):
     assert loaded[-1] == "DUOL"
     assert at.selectbox(key="picker").value == "DUOL · Duolingo, Inc."
     assert not any("Did you mean" in c.value for c in at.caption)
+
+
+def test_returning_to_the_page_keeps_the_company(loaded):
+    # Streamlit drops a widget's key while its page isn't shown; ticker survives.
+    at = AppTest.from_function(_script)
+    for key, value in {"ticker": "KO", "found": {}, "choices": []}.items():
+        at.session_state[key] = value
+    at.run()
+    assert not at.exception
+    assert loaded[-1] == "KO"
+    assert at.selectbox(key="picker").value == "KO · Coca-Cola Company"

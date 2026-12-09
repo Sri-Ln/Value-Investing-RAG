@@ -8,7 +8,7 @@ import pandas as pd
 
 from src.fundamentals.fetch import ALIASES
 from src.fundamentals.rules import PERCENT_RATIOS, evaluate
-from src.ui.dashboard_support import format_amount, format_value, result_text
+from src.ui.dashboard_support import AMOUNT_RATIOS, format_amount, format_value, result_text
 
 PRIMARY = "#263d97"
 HIGHLIGHT = "background-color: #e9edf9; font-weight: 600"
@@ -109,11 +109,18 @@ def trend_chart(name: str, series: pd.Series) -> alt.LayerChart | None:
             "result": [result_text(evaluate(name, v)) for v in s.values],
         }
     )
-    y_axis = alt.Axis(
-        format=".0%" if name in PERCENT_RATIOS else "~s", title=None, gridColor="#eef0f4"
-    )
+    if name in PERCENT_RATIOS:
+        y_axis = alt.Axis(format=".0%")
+    elif name in AMOUNT_RATIOS:  # $2G -> $2B
+        y_axis = alt.Axis(format="$~s", labelExpr="replace(datum.label, 'G', 'B')")
+    else:  # plain ratios and multiples: 0.8, 1.25
+        y_axis = alt.Axis(format=".2~f")
+    y_axis.title, y_axis.gridColor = None, "#eef0f4"
+    # Explicit year order: Streamlit reuses the chart between companies and would otherwise
+    # append years the previous company didn't have at the end.
+    order = list(data["fy"])
     base = alt.Chart(data).encode(
-        x=alt.X("fy:O", sort=None, axis=alt.Axis(labelAngle=0, title=None, domain=False))
+        x=alt.X("fy:O", sort=order, axis=alt.Axis(labelAngle=0, title=None, domain=False))
     )
     layers = []
     if name in THRESHOLDS:

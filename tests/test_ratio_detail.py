@@ -95,3 +95,23 @@ def test_chart_without_threshold_for_amounts():
 
 def test_no_chart_for_one_year():
     assert trend_chart("Gross Margin", _series([0.4, float("nan")])) is None
+
+
+def _line(spec):
+    return next(layer for layer in spec["layer"] if layer["mark"]["type"] == "line")
+
+
+def test_chart_fixes_year_order_oldest_first():
+    # Streamlit reuses a chart between companies; without an explicit order, years the
+    # previous company didn't have are appended at the end.
+    spec = trend_chart("Gross Margin", _series([0.41, 0.43, 0.45])).to_dict()
+    assert _line(spec)["encoding"]["x"]["sort"] == ["FY22", "FY23", "FY24"]
+
+
+@pytest.mark.parametrize(
+    ("name", "fmt"),
+    [("Gross Margin", ".0%"), ("Adjusted Debt to Equity", ".2~f"), ("Treasury Stock", "$~s")],
+)
+def test_chart_axis_in_the_ratios_unit(name, fmt):
+    spec = trend_chart(name, _series([0.5, 0.8])).to_dict()
+    assert _line(spec)["encoding"]["y"]["axis"]["format"] == fmt
