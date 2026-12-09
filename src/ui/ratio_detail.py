@@ -1,0 +1,134 @@
+"""Ratio detail card helpers: source rows, thresholds and the trend chart. Owner: UI.
+
+No Streamlit here, so everything is unit-tested without a browser.
+"""
+
+import altair as alt
+import pandas as pd
+
+from src.fundamentals.fetch import ALIASES
+from src.fundamentals.rules import PERCENT_RATIOS, evaluate
+from src.ui.dashboard_support import format_amount, format_value, result_text
+
+PRIMARY = "#263d97"
+HIGHLIGHT = "background-color: #e9edf9; font-weight: 600"
+STATEMENT_NAMES = {
+    "income": "Income statement",
+    "balance": "Balance sheet",
+    "cashflow": "Cash flow",
+}
+
+# Ratio -> (statement, the ALIASES items ratios.py reads for it)
+RATIO_INPUTS = {
+    "Gross Margin": ("income", ["gross_profit", "revenue"]),
+    "SG&A Expense Margin": ("income", ["sga", "gross_profit"]),
+    "R&D Expense Margin": ("income", ["rnd", "gross_profit"]),
+    "Depreciation Margin": ("income", ["depreciation", "gross_profit"]),
+    "Interest Expense Margin": ("income", ["interest", "operating_income"]),
+    "Income Tax Expense": ("income", ["tax", "pretax"]),
+    "Net Margin": ("income", ["net_income", "revenue"]),
+    "EPS Growth": ("income", ["eps"]),
+    "Cash > Debt": ("balance", ["cash", "current_debt"]),
+    "Adjusted Debt to Equity": ("balance", ["total_debt", "total_assets"]),
+    "Preferred Stock": ("balance", ["preferred"]),
+    "Retained Earnings Growth": ("balance", ["retained"]),
+    "Treasury Stock": ("balance", ["treasury"]),
+    "CapEx Margin": ("cashflow", ["capex", "cf_net_income"]),
+}
+
+# Ratio -> (line, upper line for a band) drawn on the chart. Checked against rules.py in tests.
+THRESHOLDS = {
+    "Gross Margin": (0.40, None),
+    "SG&A Expense Margin": (0.30, None),
+    "R&D Expense Margin": (0.30, None),
+    "Depreciation Margin": (0.10, None),
+    "Interest Expense Margin": (0.15, None),
+    "Income Tax Expense": (0.16, 0.26),  # 21% +/- 5 points
+    "Net Margin": (0.20, None),
+    "EPS Growth": (1.0, None),
+    "Cash > Debt": (1.0, None),
+    "Adjusted Debt to Equity": (0.80, None),
+    "Retained Earnings Growth": (1.0, None),
+    "CapEx Margin": (0.25, None),
+}
+
+
+def used_rows(df: pd.DataFrame | None, items: list[str]) -> list[str | None]:
+    """The row label this company reports for each item: the first alias found, like get_row."""
+    if df is None or df.empty:
+        return [None] * len(items)
+    return [next((a for a in ALIASES[i] if a in df.index), None) for i in items]
+
+
+def fy_label(period) -> str:
+    """'2026-09-30' -> 'FY26' (the year the fiscal period ends)."""
+    return "FY" + str(period)[2:4]
+
+
+def pass_count(name: str, series: pd.Series) -> tuple[int, int]:
+    """(years that pass, years with a value)."""
+    years = series.dropna()
+    return sum(bool(evaluate(name, v)) for v in years), len(years)
+
+
+def cell(label: str, value) -> str:
+    """A statement value as text: dollars, EPS in dollars and cents, or a share count."""
+    if value is None or pd.isna(value):
+        return "—"
+    if "EPS" in label:
+        return f"${value:.2f}"
+    if "Share" in label or "Number" in label:
+        return format_amount(value).replace("$", "") + " shares"
+    return format_amount(value)
+
+
+def statement_view(df: pd.DataFrame, pinned: list[str]) -> pd.DataFrame:
+    """Statement as text with a Row column; pinned rows first, empty rows dropped."""
+    df = df.dropna(how="all")
+    pinned = [r for r in pinned if r in df.index]
+    df = pd.concat([df.loc[pinned], df.drop(index=pinned)])
+    out = pd.DataFrame(
+        [[cell(label, v) for v in row] for label, row in df.iterrows()],
+        columns=[fy_label(c) for c in df.columns],
+    )
+    out.insert(0, "Row", list(df.index))
+    return out
+
+
+def trend_chart(name: str, series: pd.Series) -> alt.LayerChart | None:
+    """Line of the ratio by fiscal year with Buffett's line dashed. None under 2 years."""
+    s = series.dropna()
+    if len(s) < 2:
+        return None
+    data = pd.DataFrame(
+        {
+            "fy": [fy_label(p) for p in s.index],
+            "period": [str(p)[:10] for p in s.index],
+            "value": s.values,
+            "shown": [format_value(name, v) for v in s.values],
+            "result": [result_text(evaluate(name, v)) for v in s.values],
+        }
+    )
+    y_axis = alt.Axis(
+        format=".0%" if name in PERCENT_RATIOS else "~s", title=None, gridColor="#eef0f4"
+    )
+    base = alt.Chart(data).encode(
+        x=alt.X("fy:O", sort=None, axis=alt.Axis(labelAngle=0, title=None, domain=False))
+    )
+    layers = []
+    if name in THRESHOLDS:
+        low, high = THRESHOLDS[name]
+        lines = pd.DataFrame({"y": [low] if high is None else [low, high]})
+        layers.append(
+            alt.Chart(lines).mark_rule(strokeDash=[4, 4], color="#8a8f9c").encode(y="y:Q")
+        )
+    line = base.mark_line(color=PRIMARY, strokeWidth=2).encode(y=alt.Y("value:Q", axis=y_axis))
+    points = base.mark_point(filled=True, size=70, color=PRIMARY).encode(
+        y="value:Q",
+        tooltip=[
+            alt.Tooltip("period:N", title="Period end"),
+            alt.Tooltip("shown:N", title=name),
+            alt.Tooltip("result:N", title="Rule"),
+        ],
+    )
+    return alt.layer(*layers, line, points).properties(height=220).configure_view(strokeWidth=0)
