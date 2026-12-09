@@ -31,6 +31,9 @@ BADGES = {"Pass": ":green-badge[Pass]", "Fail": ":red-badge[Fail]", "N/A": ":gra
 SEARCH_WIDTH = 440  # px: tickers and names are short
 STATEMENT_HEIGHT = 420  # px, about 10 rows; the rows a ratio uses are pinned on top
 CARD_HEIGHT = 620  # px, the detail card's skeleton
+# Heading row (company name | tiles). The skeleton and the page must use the same layout:
+# Streamlit reuses the row, so a different alignment makes the name jump while loading.
+HEAD_ROW = {"spec": [5, 6], "gap": "large", "vertical_alignment": "center"}
 DEFAULT_TICKER = "AAPL"
 SUGGESTED = ["BRK-B", "AAPL", "KO", "AXP", "BAC", "CVX"]  # companies Buffett owns
 
@@ -240,7 +243,7 @@ def _ratio_explorer(ticker: str, statements) -> None:
 
 def _skeleton() -> None:
     """Animated placeholders in the page's shape while a new company loads (no CSS)."""
-    head = st.columns([5, 6], gap="large", vertical_alignment="bottom")
+    head = st.columns(**HEAD_ROW)
     head[0].skeleton(height=40)  # company heading
     head[1].skeleton(height=100)  # summary tiles
     body = st.columns([5, 6], gap="large")
@@ -249,7 +252,7 @@ def _skeleton() -> None:
 
 
 def _results(ticker: str, statements) -> None:
-    head = st.columns([5, 6], gap="large", vertical_alignment="center")
+    head = st.columns(**HEAD_ROW)
     with head[0]:
         name = _names().get(ticker)
         st.subheader(f"{name} ({ticker})" if name else ticker, anchor=False)

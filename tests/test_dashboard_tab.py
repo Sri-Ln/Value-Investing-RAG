@@ -221,3 +221,26 @@ def test_returning_to_the_page_keeps_the_company(loaded):
     assert not at.exception
     assert loaded[-1] == "KO"
     assert at.selectbox(key="picker").value == "KO · Coca-Cola Company"
+
+
+def test_skeleton_and_page_share_the_heading_row_layout(monkeypatch):
+    # Streamlit reuses the skeleton's heading row for the real one; different alignments
+    # make the company name jump down and back while a new company loads.
+    from unittest.mock import MagicMock
+
+    calls = []
+
+    def columns(*args, **kwargs):
+        calls.append((args, kwargs))
+        return [MagicMock(), MagicMock()]
+
+    monkeypatch.setattr(dashboard_tab.st, "columns", columns)
+    monkeypatch.setattr(dashboard_tab.st, "subheader", MagicMock())
+    monkeypatch.setattr(dashboard_tab, "render_scorecard", MagicMock())
+    monkeypatch.setattr(dashboard_tab, "_ratio_explorer", MagicMock())
+    monkeypatch.setattr(dashboard_tab, "_names", lambda: {})
+    dashboard_tab._skeleton()
+    skeleton_head = calls[0]
+    calls.clear()
+    dashboard_tab._results("AAPL", _one_period())
+    assert calls[0] == skeleton_head
