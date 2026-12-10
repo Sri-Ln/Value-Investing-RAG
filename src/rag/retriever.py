@@ -17,23 +17,26 @@ RATIO_LIMIT = 5
 
 
 def retrieve_for_ratios(queries: list[str], limit: int = RATIO_LIMIT) -> list[dict]:
-    """Search the Financial Ratios pairs once per query; best-scoring unique pairs first.
+    """Search the Financial Ratios pairs once per query, keeping the queries' priority order.
 
+    Pairs are taken in rounds: every query's closest pair first, in query order, then the
+    runners-up. So the cap never drops an early query's best pair for a later query's.
     FAISS filters after fetching `fetch_k` neighbours, so fetch the whole index:
     otherwise the ratio pairs can fall outside the first 20 and never be seen.
     """
     if not queries:
         return []
     index = get_index()
-    best: dict[str, tuple[float, dict]] = {}
-    for query in queries:
-        found = index.similarity_search_with_score(
-            query, k=RATIO_K, filter={"label": RATIO_LABEL}, fetch_k=index.index.ntotal
+    found = [
+        index.similarity_search(
+            q, k=RATIO_K, filter={"label": RATIO_LABEL}, fetch_k=index.index.ntotal
         )
-        for doc, score in found:
-            pair = dict(doc.metadata)
-            seen = best.get(pair["question"])
-            if seen is None or score < seen[0]:
-                best[pair["question"]] = (score, pair)
-    ranked = sorted(best.values(), key=lambda item: item[0])
-    return [pair for _, pair in ranked[:limit]]
+        for q in queries
+    ]
+    picked: dict[str, dict] = {}
+    for rank in range(RATIO_K):
+        for docs in found:
+            if rank < len(docs) and len(picked) < limit:
+                pair = dict(docs[rank].metadata)
+                picked.setdefault(pair["question"], pair)
+    return list(picked.values())

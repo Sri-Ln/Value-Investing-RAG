@@ -184,6 +184,7 @@ def test_stock_question_uses_stock_system_prompt(groq, ratio_search):
     system = groq.calls[0]["messages"][0]["content"]
     assert system == chain.STOCK_SYSTEM_PROMPT
     assert "numbers" in system and "only" in system.lower()
+    assert "N/A" in system and "not a failure" in system
 
 
 def test_pair_found_twice_is_one_source(groq, ratio_search):

@@ -7,6 +7,9 @@ strings. No Streamlit here.
 from dataclasses import dataclass
 
 OVERVIEW_QUERY = "What financial ratios does Buffett look at?"
+# Many N/A ratios usually means the rules don't fit the business (banks, insurers)
+FIT_QUERY = "Can Buffett's ratio rules be used for every company?"
+MANY_NA = 3
 
 
 @dataclass(frozen=True)
@@ -33,8 +36,10 @@ def stock_table(stock: StockContext) -> str:
 
 
 def ratio_queries(stock: StockContext) -> list[str]:
-    """One search per ratio that didn't pass; the overview question when all passed."""
-    queries = [
-        f"What does Buffett think about {r.name}?" for r in stock.ratios if r.result != "Pass"
-    ]
+    """Searches in priority order: whether the rules fit (when many are N/A), then each failed
+    ratio, then each N/A ratio. The overview question when everything passed."""
+    failed = [r.name for r in stock.ratios if r.result == "Fail"]
+    missing = [r.name for r in stock.ratios if r.result == "N/A"]
+    queries = [FIT_QUERY] if len(missing) >= MANY_NA else []
+    queries += [f"What does Buffett think about {name}?" for name in failed + missing]
     return queries or [OVERVIEW_QUERY]
