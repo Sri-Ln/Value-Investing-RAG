@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.fundamentals.ratios import compute_ratios
+from src.fundamentals.ratios import EPS_ESTIMATE, compute_ratios, eps_series, estimate_eps
 
 YEARS = pd.to_datetime(["2024-09-30", "2023-09-30"])  # newest first, as get_statements returns
 
@@ -127,6 +127,50 @@ def test_eps_missing_stays_na():
     data = {**APPLE, "income": APPLE["income"].drop(index="Basic EPS")}
     r = by_name(compute_ratios(data))["EPS Growth"]
     assert r.value is None and r.passed is None
+
+
+# ---- EPS estimate: yfinance currently returns no EPS rows
+def no_eps(net_income, shares, share_years=YEARS):
+    income = APPLE["income"].drop(index="Basic EPS")
+    income.loc["Net Income Common Stockholders"] = net_income
+    balance = APPLE["balance"].copy()
+    balance.loc["Ordinary Shares Number"] = pd.Series(shares, index=share_years)
+    return {**APPLE, "income": income, "balance": balance}
+
+
+def test_eps_estimated_from_net_income_and_shares():
+    data = no_eps([100.0, 90.0], [10.0, 10.0])  # EPS 10.0 vs 9.0
+    eps, estimated = eps_series(data)
+    assert estimated and eps.tolist() == pytest.approx([10.0, 9.0])
+    r = by_name(compute_ratios(data))["EPS Growth"]
+    assert r.value == pytest.approx(10 / 9) and r.passed is True
+
+
+def test_reported_eps_wins_over_estimate():
+    data = no_eps([100.0, 90.0], [10.0, 10.0])
+    data["income"].loc["Basic EPS"] = [6.11, 6.16]
+    eps, estimated = eps_series(data)
+    assert not estimated and eps.tolist() == [6.11, 6.16]
+
+
+def test_eps_estimate_matches_periods_by_label():
+    # The balance sheet has an extra, newer period: by position, 100 would pair with 5
+    years = pd.to_datetime(["2025-09-30", "2024-09-30", "2023-09-30"])
+    data = no_eps([100.0, 90.0], [5.0, 10.0, 9.0], share_years=years)
+    estimate = estimate_eps(data)
+    assert list(estimate.columns) == list(YEARS)
+    assert estimate.loc[EPS_ESTIMATE].tolist() == pytest.approx([10.0, 10.0])
+
+
+def test_eps_estimate_loss_still_fails():
+    r = by_name(compute_ratios(no_eps([-50.0, 90.0], [10.0, 10.0])))["EPS Growth"]
+    assert r.passed is False
+
+
+def test_eps_estimate_needs_shares():
+    data = no_eps([100.0, 90.0], [np.nan, 0.0])
+    assert estimate_eps(data) is None
+    assert by_name(compute_ratios(data))["EPS Growth"].passed is None
 
 
 # ---- Issue #11: rule text matches the notebook wording

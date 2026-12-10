@@ -5,7 +5,7 @@ import pytest
 
 from src.fundamentals.history import ratio_history
 from src.fundamentals.ratios import RatioResult
-from src.ui.scorecard import scorecard_counts
+from src.ui.scorecard import coverage_note, scorecard_counts
 
 PERIODS = pd.to_datetime(["2024-09-30", "2023-09-30", "2022-09-30"])  # newest first
 
@@ -61,3 +61,11 @@ def test_scorecard_counts():
         RatioResult("D", "income", None, "> 1", False),  # no value but still fails (EPS case)
     ]
     assert scorecard_counts(ratios) == {"Pass": 1, "Fail": 2, "N/A": 1}
+
+
+def test_coverage_note():
+    assert coverage_note({"Pass": 10, "Fail": 0, "N/A": 4}, 14).startswith(
+        "4 of 14 rules couldn't be checked"
+    )
+    assert coverage_note({"Pass": 13, "Fail": 0, "N/A": 1}, 14).startswith("1 of 14 rule ")
+    assert coverage_note({"Pass": 14, "Fail": 0, "N/A": 0}, 14) == "All 14 rules could be checked."

@@ -55,8 +55,10 @@ def _script():
 @pytest.fixture(autouse=True)
 def clear_cache():
     dashboard_tab.load_statements.clear()
+    dashboard_tab.search_companies.clear()
     yield
     dashboard_tab.load_statements.clear()
+    dashboard_tab.search_companies.clear()
 
 
 def test_bad_ticker_shows_friendly_error(monkeypatch):
@@ -80,5 +82,188 @@ def test_good_ticker_shows_ratios_and_statements(monkeypatch):
     at = AppTest.from_function(_script).run()
     assert not at.exception
     assert not at.error
-    assert len(at.dataframe) == 2  # ratio table + income statement
-    assert len(at.info) == 2  # empty balance sheet and cash flow
+    assert len(at.dataframe) == 3  # ratio table, Gross Margin's source rows, income statement
+    assert any("Not enough years" in c.value for c in at.caption)  # one fiscal period
+
+
+def _three_periods():
+    cols = [pd.Timestamp(f"{y}-09-30") for y in (2025, 2024, 2023)]
+    income = pd.DataFrame(
+        [[400.0, 380.0, 360.0], [180.0, 170.0, 150.0]],
+        index=["Total Revenue", "Gross Profit"],
+        columns=cols,
+    )
+    balance = pd.DataFrame(
+        [[60.0, 50.0, 40.0], [20.0, 25.0, 30.0]],
+        index=["Cash And Cash Equivalents", "Current Debt"],
+        columns=cols,
+    )
+    return {"income": income, "balance": balance, "cashflow": pd.DataFrame()}
+
+
+def _detail_app(monkeypatch, picked=None):
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: _three_periods())
+    at = AppTest.from_function(_script)
+    if picked is not None:
+        at.session_state["picked"] = picked
+    return at.run()
+
+
+def _text(at):
+    return " ".join(m.value for m in [*at.markdown, *at.caption, *at.subheader, *at.info])
+
+
+def test_heading_and_summary_tiles(monkeypatch):
+    at = _detail_app(monkeypatch)
+    assert not at.exception
+    text = _text(at)
+    assert "Apple Inc. (AAPL)" in text
+    for label in ("Rules passed", "Pass", "Fail", "N/A"):
+        assert f"[{label}]" in text
+
+
+def test_default_detail_is_gross_margin_on_income_statement(monkeypatch):
+    at = _detail_app(monkeypatch)
+    text = _text(at)
+    assert "Gross Margin" in text and "How it's calculated" in text
+    assert at.session_state["stmt-pick"] == "Income statement"
+    assert len(at.dataframe) == 3  # ratio table, source rows, statement
+
+
+def test_picked_ratio_switches_card_and_statement(monkeypatch):
+    names = [r for r in dashboard_tab.RATIO_INPUTS]
+    at = _detail_app(monkeypatch, picked=names.index("Cash > Debt"))
+    assert not at.exception
+    assert "Cash > Debt" in _text(at)
+    assert at.session_state["stmt-pick"] == "Balance sheet"
+
+
+def test_ratio_on_missing_statement_says_not_reported(monkeypatch):
+    names = [r for r in dashboard_tab.RATIO_INPUTS]
+    at = _detail_app(monkeypatch, picked=names.index("CapEx Margin"))
+    assert not at.exception
+    text = _text(at)
+    assert "Not reported by AAPL" in text
+    assert "No cash flow reported" in text
+
+
+def test_estimated_eps_shows_its_inputs(monkeypatch):
+    statements = _three_periods()
+    statements["income"].loc["Net Income Common Stockholders"] = [120.0, 100.0, 90.0]
+    statements["balance"].loc["Ordinary Shares Number"] = [10.0, 10.0, 10.0]
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: statements)
+    at = AppTest.from_function(_script)
+    at.session_state["picked"] = list(dashboard_tab.RATIO_INPUTS).index("EPS Growth")
+    at.run()
+    assert not at.exception
+    text = _text(at)
+    assert "doesn't report EPS for AAPL, so it's estimated" in text
+    assert "Not reported by AAPL" not in text
+    rows = at.dataframe[1].value["Row"].tolist()  # the card's source rows
+    assert rows == ["Net Income Common Stockholders", "Ordinary Shares Number", "EPS (estimated)"]
+    assert at.session_state["stmt-pick"] == "Income statement"
+
+
+def test_coverage_note_and_disclaimer_footer(monkeypatch):
+    text = _text(_detail_app(monkeypatch))
+    assert "couldn't be checked" in text
+    assert "not investment advice" in text
+
+
+def _one_period():
+    col = pd.Timestamp("2024-09-30")
+    income = pd.DataFrame({col: [100.0, 50.0]}, index=["Total Revenue", "Gross Profit"])
+    return {"income": income, "balance": pd.DataFrame(), "cashflow": pd.DataFrame()}
+
+
+@pytest.fixture
+def loaded(monkeypatch):
+    """Records every ticker the dashboard loads; Yahoo search returns Duolingo."""
+    calls = []
+
+    def fake_get(ticker):
+        calls.append(ticker)
+        return _one_period()
+
+    monkeypatch.setattr(dashboard_tab, "get_statements", fake_get)
+    monkeypatch.setattr(dashboard_tab, "search_yahoo", lambda text: [("DUOL", "Duolingo, Inc.")])
+    return calls
+
+
+def test_default_loads_aapl(loaded):
+    at = AppTest.from_function(_script).run()
+    assert not at.exception
+    assert loaded[-1] == "AAPL"
+    assert at.selectbox(key="picker").value == "AAPL · Apple Inc."
+
+
+def test_analyze_button_present(loaded):
+    at = AppTest.from_function(_script).run()
+    assert at.button(key="analyze").label == "Analyze"
+
+
+def test_suggestion_button_loads_ticker(loaded):
+    at = AppTest.from_function(_script).run()
+    labels = [b.label for b in at.button if b.key and b.key.startswith("suggest-")]
+    assert [lbl.split(" · ")[0] for lbl in labels] == dashboard_tab.SUGGESTED
+    at.button(key="suggest-KO").click().run()
+    assert not at.exception
+    assert loaded[-1] == "KO"
+    assert at.selectbox(key="picker").value == "KO · Coca-Cola Company"
+
+
+def test_listed_pick_loads_ticker(loaded):
+    at = AppTest.from_function(_script).run()
+    at.selectbox(key="picker").select("BRK-B · Berkshire Hathaway").run()
+    assert loaded[-1] == "BRK-B"
+
+
+def test_off_list_name_shows_did_you_mean(loaded):
+    # AppTest can't type a new option into a selectbox, so start the session with
+    # "duolingo" already typed and submit it with Analyze (the path Enter takes too).
+    at = AppTest.from_function(_script)
+    for key, value in {"ticker": "AAPL", "found": {}, "choices": [], "picker": "duolingo"}.items():
+        at.session_state[key] = value
+    at.run()
+    at.button(key="analyze").click().run()
+    assert not at.exception
+    assert loaded[-1] == "AAPL"  # nothing new loaded yet
+    assert any("Did you mean" in c.value for c in at.caption)
+    at.button(key="choice-DUOL").click().run()
+    assert loaded[-1] == "DUOL"
+    assert at.selectbox(key="picker").value == "DUOL · Duolingo, Inc."
+    assert not any("Did you mean" in c.value for c in at.caption)
+
+
+def test_returning_to_the_page_keeps_the_company(loaded):
+    # Streamlit drops a widget's key while its page isn't shown; ticker survives.
+    at = AppTest.from_function(_script)
+    for key, value in {"ticker": "KO", "found": {}, "choices": []}.items():
+        at.session_state[key] = value
+    at.run()
+    assert not at.exception
+    assert loaded[-1] == "KO"
+    assert at.selectbox(key="picker").value == "KO · Coca-Cola Company"
+
+
+def test_skeleton_and_page_share_the_heading_row_layout(monkeypatch):
+    # Streamlit reuses the skeleton's heading row for the real one; different alignments
+    # make the company name jump down and back while a new company loads.
+    from unittest.mock import MagicMock
+
+    calls = []
+
+    def columns(*args, **kwargs):
+        calls.append((args, kwargs))
+        return [MagicMock(), MagicMock()]
+
+    monkeypatch.setattr(dashboard_tab.st, "columns", columns)
+    monkeypatch.setattr(dashboard_tab.st, "subheader", MagicMock())
+    monkeypatch.setattr(dashboard_tab, "render_scorecard", MagicMock())
+    monkeypatch.setattr(dashboard_tab, "_ratio_explorer", MagicMock())
+    monkeypatch.setattr(dashboard_tab, "_names", lambda: {})
+    dashboard_tab._skeleton()
+    skeleton_head = calls[0]
+    calls.clear()
+    dashboard_tab._results("AAPL", _one_period())
+    assert calls[0] == skeleton_head

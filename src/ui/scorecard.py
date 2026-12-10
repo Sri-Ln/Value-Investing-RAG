@@ -1,9 +1,7 @@
-"""Scorecard and ratio trend charts for the dashboard (#20). Owner: UI."""
+"""Scorecard tiles for the dashboard (#20). Owner: UI."""
 
-import pandas as pd
 import streamlit as st
 
-from src.fundamentals.history import ratio_history
 from src.fundamentals.ratios import RatioResult
 
 
@@ -17,31 +15,31 @@ def scorecard_counts(ratios: list[RatioResult]) -> dict[str, int]:
 
 
 def render_scorecard(ratios: list[RatioResult]) -> None:
+    """Four bordered tiles. Label and number tinted with Streamlit's markdown colors (no CSS)."""
     counts = scorecard_counts(ratios)
     checked = counts["Pass"] + counts["Fail"]
-    cols = st.columns(4)
-    cols[0].metric("Rules passed", f"{counts['Pass']} / {checked}" if checked else "N/A")
-    cols[1].metric("Pass", counts["Pass"])
-    cols[2].metric("Fail", counts["Fail"])
-    cols[3].metric("N/A", counts["N/A"])
+    tiles = [
+        ("Rules passed", f"{counts['Pass']} / {checked}" if checked else "N/A", "primary"),
+        ("Pass", counts["Pass"], "green"),
+        ("Fail", counts["Fail"], "red"),
+        ("N/A", counts["N/A"], "gray"),
+    ]
+    cols = st.columns([3, 2, 2, 2], gap="small")  # "Rules passed" needs the room
+    for col, (label, value, color) in zip(cols, tiles, strict=True):
+        with col.container(border=True, gap=None):
+            st.markdown(f":{color}[{label}]")
+            st.subheader(f":{color}[{value}]", anchor=False)  # anchor=False: no link icon
+    # Always shown, so the tile row has the same height for every company
+    st.caption(coverage_note(counts, len(ratios)))
 
 
-def render_trends(statements: dict[str, pd.DataFrame], ratios: list[RatioResult]) -> None:
-    """One small line chart per ratio across fiscal periods, with its rule as a caption."""
-    history = ratio_history(statements)
-    if history.empty or len(history) < 2:
-        st.info("Not enough fiscal periods to show trends for this company.")
-        return
-
-    st.subheader("Ratio trends by fiscal year")
-    rules = {r.name: r.rule for r in ratios}
-    cols = st.columns(2)
-    for i, name in enumerate(history.columns):
-        series = history[name].dropna()
-        with cols[i % 2]:
-            st.markdown(f"**{name}**")
-            if len(series) < 2:
-                st.caption(f"Rule: {rules.get(name, '')} · not enough data to chart")
-            else:
-                st.line_chart(series.rename(name), height=180)
-                st.caption(f"Rule: {rules.get(name, '')}")
+def coverage_note(counts: dict[str, int], total: int) -> str:
+    """Why "Rules passed" counts only checked rules: N/A is neither a pass nor a fail."""
+    missing = counts["N/A"]
+    if not missing:
+        return f"All {total} rules could be checked."
+    rules = "rule" if missing == 1 else "rules"
+    return (
+        f"{missing} of {total} {rules} couldn't be checked (data not reported or ratio not "
+        "calculable), so they don't count toward the score."
+    )
