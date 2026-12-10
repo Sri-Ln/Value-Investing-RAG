@@ -7,6 +7,7 @@ from typing import ClassVar
 import pytest
 
 from src.rag import chain
+from src.rag.stock import RatioRow, StockContext
 
 HITS = [
     {
@@ -134,3 +135,73 @@ def test_empty_reply_gives_clear_message(groq):
     result = chain.answer("How does Buffett think about risk?")
     assert isinstance(result["answer"], str) and result["answer"]
     assert "language model" in result["answer"]
+
+
+# --- Issue #19: answering about a stock --------------------------------------------
+
+
+STOCK = StockContext(
+    ticker="NVDA",
+    name="NVIDIA Corp",
+    ratios=(
+        RatioRow("Gross Margin", "71.0%", "40% or higher", "Pass"),
+        RatioRow("Income Tax Expense", "15.0%", "Current Corporate Tax Rate (~21%)", "Fail"),
+    ),
+)
+RATIO_HITS = [
+    {
+        "question": "Why does Buffett look at a company's income tax rate?",
+        "answer": "Honest companies pay their full tax.",
+        "label": "Financial Ratios",
+    },
+    HITS[0],  # also found by the question search
+]
+
+
+@pytest.fixture
+def ratio_search(groq, monkeypatch):
+    calls = []
+
+    def fake(queries, limit=5):
+        calls.append(queries)
+        return RATIO_HITS
+
+    monkeypatch.setattr(chain, "retrieve_for_ratios", fake)
+    return calls
+
+
+def test_stock_question_puts_ratio_table_and_ratio_pairs_in_prompt(groq, ratio_search):
+    chain.answer("What does Buffett think about NVDA stock?", stock=STOCK)
+    user = groq.calls[0]["messages"][1]["content"]
+    assert "- Income Tax Expense: 15.0% (rule: Current Corporate Tax Rate (~21%)) -> Fail" in user
+    assert "NVIDIA Corp (NVDA)" in user
+    assert "Q: Why does Buffett look at a company's income tax rate?" in user
+    assert ratio_search == [["What does Buffett think about Income Tax Expense?"]]
+
+
+def test_stock_question_uses_stock_system_prompt(groq, ratio_search):
+    chain.answer("What does Buffett think about NVDA stock?", stock=STOCK)
+    system = groq.calls[0]["messages"][0]["content"]
+    assert system == chain.STOCK_SYSTEM_PROMPT
+    assert "numbers" in system and "only" in system.lower()
+
+
+def test_pair_found_twice_is_one_source(groq, ratio_search):
+    result = chain.answer("What does Buffett think about NVDA stock?", stock=STOCK)
+    questions = [s["question"] for s in result["sources"]]
+    assert questions == [HITS[0]["question"], HITS[1]["question"], RATIO_HITS[0]["question"]]
+    user = groq.calls[0]["messages"][1]["content"]
+    assert user.count(f"Q: {HITS[0]['question']}") == 1
+
+
+def test_plain_question_skips_ratio_search(groq, ratio_search):
+    chain.answer("How does Buffett think about risk?")
+    assert ratio_search == []
+    assert groq.calls[0]["messages"][0]["content"] == chain.SYSTEM_PROMPT
+
+
+def test_missing_key_still_returns_ratio_sources(groq, ratio_search, monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY")
+    result = chain.answer("What does Buffett think about NVDA stock?", stock=STOCK)
+    assert "GROQ_API_KEY" in result["answer"]
+    assert len(result["sources"]) == 3
