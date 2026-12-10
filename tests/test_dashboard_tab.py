@@ -324,3 +324,19 @@ def test_dashboard_starts_the_chat_index_build(monkeypatch, no_index_build):
     at = _detail_app(monkeypatch)
     assert not at.exception
     assert no_index_build
+
+
+def test_skeleton_holds_a_place_for_the_ask_button(monkeypatch):
+    # Without it the company name jumps up when the page replaces the skeleton
+    from streamlit.delta_generator import DeltaGenerator
+
+    sizes = []
+    real = DeltaGenerator.skeleton
+
+    def spy(self, height=None, *, width="stretch"):
+        sizes.append((height, width))
+        return real(self, height, width=width)
+
+    monkeypatch.setattr(DeltaGenerator, "skeleton", spy)
+    dashboard_tab._skeleton()  # bare mode: no app needed to record the placeholder sizes
+    assert sizes[:2] == [(40, "stretch"), (dashboard_tab.BUTTON_HEIGHT, dashboard_tab.ASK_WIDTH)]

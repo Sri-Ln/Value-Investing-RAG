@@ -32,6 +32,8 @@ BADGES = {"Pass": ":green-badge[Pass]", "Fail": ":red-badge[Fail]", "N/A": ":gra
 SEARCH_WIDTH = 440  # px: tickers and names are short
 STATEMENT_HEIGHT = 420  # px, about 10 rows; the rows a ratio uses are pinned on top
 CARD_HEIGHT = 620  # px, the detail card's skeleton
+BUTTON_HEIGHT = 40  # px, the "Ask Buffett" button (measured in the browser)
+ASK_WIDTH = 184  # px, about the button's width with a ticker
 # Heading row (company name | tiles). The skeleton and the page must use the same layout:
 # Streamlit reuses the row, so a different alignment makes the name jump while loading.
 HEAD_ROW = {"spec": [5, 6], "gap": "large", "vertical_alignment": "center"}
@@ -267,6 +269,7 @@ def _skeleton() -> None:
     """Animated placeholders in the page's shape while a new company loads (no CSS)."""
     head = st.columns(**HEAD_ROW)
     head[0].skeleton(height=40)  # company heading
+    head[0].skeleton(height=BUTTON_HEIGHT, width=ASK_WIDTH)  # "Ask Buffett" button
     head[1].skeleton(height=142)  # summary tiles + coverage note (measured in the browser)
     body = st.columns([5, 6], gap="large")
     body[0].skeleton(height=(len(RULES) + 1) * ROW_HEIGHT + 3)  # ratio table
