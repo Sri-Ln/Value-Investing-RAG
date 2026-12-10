@@ -65,6 +65,33 @@ def _show_welcome() -> None:
         st.rerun()
 
 
+def _drop_stock() -> None:
+    st.session_state.stock = None
+
+
+def _stock_tag() -> None:
+    """While a stock from the dashboard is attached, a pill that removes it."""
+    stock = st.session_state.get("stock")
+    if stock is None:
+        return
+    with st.container(horizontal=True, key="stock-tag", vertical_alignment="center"):
+        st.button(
+            f"About {stock.ticker}",
+            key="drop-stock",
+            icon=":material/close:",
+            help=f"Answers use {stock.ticker}'s ratios. Click to stop.",
+            on_click=_drop_stock,
+        )
+
+
+def _answer_fn():
+    """answer() as safe_answer calls it: with the attached stock, if any."""
+    stock = st.session_state.get("stock")
+    if stock is None:
+        return answer
+    return lambda q: answer(q, stock=stock)
+
+
 PHRASE_SECONDS = 2.5  # how long each thinking phrase shows while the library loads
 
 
@@ -89,7 +116,7 @@ def _answer_with_phrases(question: str, messages: list[dict]) -> dict:
         phrase = pick_phrase(phrase)
         text.markdown(phrase)
         st.session_state.last_phrase = phrase
-        result = safe_answer(question, answer)
+        result = safe_answer(question, _answer_fn())
         # Save before drawing anything: a rerun can stop the script at the
         # next st.* call, and the answer must not be lost from history.
         messages.append(
@@ -113,6 +140,7 @@ def render():
     # welcome faded behind the chat until the first (slow) answer is done.
     welcome_slot = st.empty()
     chat_area = st.container()
+    tag_area = st.container()  # below the conversation, just above the pinned input
 
     if not messages and "pending_question" not in st.session_state:
         with welcome_slot.container():
@@ -122,6 +150,8 @@ def render():
     # Outside tabs and containers, st.chat_input is pinned to the bottom.
     typed = _input("ask")
     question = typed or st.session_state.pop("pending_question", None)
+    with tag_area:
+        _stock_tag()
 
     with chat_area:
         for i, m in enumerate(messages):

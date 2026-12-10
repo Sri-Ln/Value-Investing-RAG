@@ -87,3 +87,8 @@ def test_pinned_input_is_less_rounded_than_welcome_input():
 def test_pinned_input_sits_close_to_the_bottom():
     css = chat_css()
     assert "padding-bottom: 20px" in _rule(css, '[data-testid="stBottomBlockContainer"]')
+
+
+def test_stock_tag_is_styled_as_a_pill():
+    css = chat_css()
+    assert '[class*="st-key-stock-tag"] button' in css

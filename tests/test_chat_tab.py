@@ -3,6 +3,7 @@
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from src.rag.stock import RatioRow, StockContext
 from src.ui import chat_tab
 from src.ui.chat_support import WELCOME_TITLE
 
@@ -113,7 +114,7 @@ def test_chat_run_blanks_the_welcome_slot_so_it_clears_at_once(app):
 
     types = [c.type for c in at.main.children.values() if c.type != "html"]
     assert types[0] == "empty"
-    assert len(types) == 2
+    assert len(types) == 3  # welcome slot, conversation, stock tag slot
 
 
 def test_phrases_rotate_while_the_library_loads(app):
@@ -149,3 +150,58 @@ def test_thinking_phrase_is_gone_once_the_answer_shows(app):
     texts = [m.value for m in at.markdown]
     assert "A fake answer." in texts
     assert not any(t in THINKING_PHRASES for t in texts)
+
+
+# --- Issue #19: a stock from the dashboard -------------------------------------------
+
+
+NVDA = StockContext("NVDA", "NVIDIA Corp", (RatioRow("Gross Margin", "71.0%", ">= 40%", "Pass"),))
+
+
+@pytest.fixture
+def asked(app):
+    """Records the stock each answer() call received (None for a plain question)."""
+    calls = []
+
+    def fake(question, stock=None):
+        calls.append((question, stock))
+        return {"answer": "A fake answer.", "sources": []}
+
+    app.setattr(chat_tab, "answer", fake)
+    return calls
+
+
+def _from_dashboard() -> AppTest:
+    at = AppTest.from_function(_script)
+    at.session_state["stock"] = NVDA
+    at.session_state["pending_question"] = "What does Buffett think about NVDA stock?"
+    return at.run()
+
+
+def test_question_from_dashboard_is_answered_with_the_stock(asked):
+    at = _from_dashboard()
+    assert not at.exception
+    assert asked == [("What does Buffett think about NVDA stock?", NVDA)]
+
+
+def test_follow_up_keeps_the_stock(asked):
+    at = _from_dashboard()
+    at.chat_input(key="ask").set_value("Is the tax rate a problem?").run()
+    assert asked[-1] == ("Is the tax rate a problem?", NVDA)
+
+
+def test_tag_shows_and_removing_it_drops_the_stock(asked):
+    at = _from_dashboard()
+    tag = at.button(key="drop-stock")
+    assert tag.label == "About NVDA"
+    tag.click().run()
+    assert at.session_state["stock"] is None
+    assert not [b for b in at.button if b.key == "drop-stock"]
+    at.chat_input(key="ask").set_value("What is a moat?").run()
+    assert asked[-1] == ("What is a moat?", None)
+
+
+def test_plain_chat_has_no_tag(asked):
+    at = _ask("What is a moat?")
+    assert not [b for b in at.button if b.key == "drop-stock"]
+    assert asked == [("What is a moat?", None)]
