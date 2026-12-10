@@ -11,7 +11,7 @@ def test_answer_shape(monkeypatch):
     monkeypatch.setattr(chain, "retrieve", lambda question, k=2: fake_hits)
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
     # No raising=False: if _ask_llm is renamed, this test fails instead of calling Groq
-    monkeypatch.setattr(chain, "_ask_llm", lambda prompt, api_key: "A fake answer.")
+    monkeypatch.setattr(chain, "_ask_llm", lambda prompt, api_key, system=None: "A fake answer.")
 
     result = chain.answer("What is Buffett's view on debt?")
 
