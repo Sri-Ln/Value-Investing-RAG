@@ -10,7 +10,7 @@ from src.fundamentals.history import ratio_history
 from src.fundamentals.ratios import compute_ratios, estimate_eps
 from src.fundamentals.rules import RULES
 from src.ui.chat_theme import chat_css
-from src.ui.dashboard_support import format_value, ratio_table, result_text
+from src.ui.dashboard_support import format_value, ratio_table, result_text, stock_context
 from src.ui.ratio_detail import (
     HIGHLIGHT,
     RATIO_INPUTS,
@@ -272,23 +272,42 @@ def _skeleton() -> None:
     body[1].skeleton(height=CARD_HEIGHT)  # detail card
 
 
-def _results(ticker: str, statements) -> None:
+def ask_question(ticker: str) -> str:
+    """The question the "Ask Buffett" button asks first."""
+    return f"What does Buffett think about {ticker} stock?"
+
+
+def _results(ticker: str, statements, chat_page=None) -> None:
     head = st.columns(**HEAD_ROW)
+    ratios = compute_ratios(statements)
     with head[0]:
         name = _names().get(ticker)
         st.subheader(f"{name} ({ticker})" if name else ticker, anchor=False)
+        asked = st.button(
+            f"Ask Buffett about {ticker}",
+            key="ask-buffett",
+            icon=":material/forum:",
+            help="Open the chatbot and ask how this company measures up to Buffett's rules",
+        )
     with head[1]:
-        render_scorecard(compute_ratios(statements))
+        render_scorecard(ratios)
+    if asked:
+        # The chat page reads these: the stock stays attached to every question until removed
+        st.session_state.stock = stock_context(ticker, name, ratios)
+        st.session_state.pending_question = ask_question(ticker)
+        if chat_page is not None:
+            st.switch_page(chat_page)
     _ratio_explorer(ticker, statements)
 
 
-def render():
-    _page()
+def render(chat_page=None):
+    """chat_page: the chatbot's st.Page, so the "Ask Buffett" button can switch to it."""
+    _page(chat_page)
     st.divider()
     st.caption(DISCLAIMER)
 
 
-def _page():
+def _page(chat_page=None):
     ticker = _ticker_input()
     if not ticker:
         if not st.session_state.choices:
@@ -310,5 +329,5 @@ def _page():
         st.error("Couldn't reach the market data service. Please try again in a minute.")
         return
     with slot.container():  # replaces the skeleton in place, so nothing below jumps
-        _results(ticker, statements)
+        _results(ticker, statements, chat_page)
     st.session_state._shown = ticker

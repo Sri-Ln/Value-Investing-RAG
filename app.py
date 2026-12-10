@@ -9,18 +9,21 @@ load_dotenv()
 st.set_page_config(page_title="Warren Buffett Chatbot")
 
 
+# Pages, not tabs: inside a tab Streamlit cannot pin the chat input to the bottom.
+chat_page = st.Page(
+    chat_tab.render, title="Chatbot", icon=":material/chat:", url_path="chat", default=True
+)
+
+
 def dashboard_page():
     st.set_page_config(layout="wide")  # wide tables; the chat page is centered
     st.title("Fundamentals dashboard")
-    dashboard_tab.render()
+    dashboard_tab.render(chat_page)  # "Ask Buffett" switches to the chat page
 
 
-# Pages, not tabs: inside a tab Streamlit cannot pin the chat input to the bottom.
 page = st.navigation(
     [
-        st.Page(
-            chat_tab.render, title="Chatbot", icon=":material/chat:", url_path="chat", default=True
-        ),
+        chat_page,
         st.Page(
             dashboard_page,
             title="Fundamentals dashboard",

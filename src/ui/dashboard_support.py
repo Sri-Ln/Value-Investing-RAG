@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.fundamentals.ratios import RatioResult
 from src.fundamentals.rules import PERCENT_RATIOS
+from src.rag.stock import RatioRow, StockContext
 
 # Ratios that are a dollar amount, not a ratio
 AMOUNT_RATIOS = {"Preferred Stock", "Treasury Stock"}
@@ -42,6 +43,15 @@ def format_value(name: str, value: float | None) -> str:
 def result_text(passed: bool | None) -> str:
     """Pass/Fail/N/A comes from `passed` only: EPS Growth can be N/A in value but still Fail."""
     return RESULT_TEXT[passed]
+
+
+def stock_context(ticker: str, name: str | None, ratios: list[RatioResult]) -> StockContext:
+    """The ratio results as the chatbot gets them (#19): values formatted as on the dashboard."""
+    rows = tuple(
+        RatioRow(r.name, format_value(r.name, r.value), r.rule, result_text(r.passed))
+        for r in ratios
+    )
+    return StockContext(ticker, name, rows)
 
 
 def ratio_table(ratios: list[RatioResult]) -> pd.DataFrame:

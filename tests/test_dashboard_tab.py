@@ -267,3 +267,45 @@ def test_skeleton_and_page_share_the_heading_row_layout(monkeypatch):
     calls.clear()
     dashboard_tab._results("AAPL", _one_period())
     assert calls[0] == skeleton_head
+
+
+# --- Issue #19: "Ask Buffett about this stock" ---------------------------------------
+
+
+def test_stock_context_formats_each_ratio():
+    from src.rag.stock import RatioRow, StockContext
+    from src.ui.dashboard_support import stock_context
+
+    ratios = [
+        RatioResult("Gross Margin", "income", 0.71, "40% or higher", True),
+        RatioResult("Treasury Stock", "balance", None, "Exists", None),
+    ]
+    assert stock_context("NVDA", "NVIDIA Corp", ratios) == StockContext(
+        "NVDA",
+        "NVIDIA Corp",
+        (
+            RatioRow("Gross Margin", "71.0%", "40% or higher", "Pass"),
+            RatioRow("Treasury Stock", "N/A", "Exists", "N/A"),
+        ),
+    )
+
+
+def test_ask_button_saves_stock_and_queues_question(monkeypatch):
+    at = _detail_app(monkeypatch)
+    at.button(key="ask-buffett").click().run()
+    assert not at.exception
+    assert at.session_state["stock"].ticker == "AAPL"
+    assert at.session_state["stock"].name == "Apple Inc."
+    assert len(at.session_state["stock"].ratios) == len(dashboard_tab.RULES)
+    assert at.session_state["pending_question"] == "What does Buffett think about AAPL stock?"
+
+
+def test_ask_button_replaces_the_previous_stock(monkeypatch):
+    from src.rag.stock import StockContext
+
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: _three_periods())
+    at = AppTest.from_function(_script)
+    at.session_state["stock"] = StockContext("KO", "Coca-Cola", ())
+    at.run()
+    at.button(key="ask-buffett").click().run()
+    assert at.session_state["stock"].ticker == "AAPL"
