@@ -53,6 +53,14 @@ def _script():
 
 
 @pytest.fixture(autouse=True)
+def no_index_build(monkeypatch):
+    """The dashboard starts the chatbot's index build; tests never build it."""
+    calls = []
+    monkeypatch.setattr(dashboard_tab, "start_warmup", lambda: calls.append(1))
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def clear_cache():
     dashboard_tab.load_statements.clear()
     dashboard_tab.search_companies.clear()
@@ -309,3 +317,10 @@ def test_ask_button_replaces_the_previous_stock(monkeypatch):
     at.run()
     at.button(key="ask-buffett").click().run()
     assert at.session_state["stock"].ticker == "AAPL"
+
+
+def test_dashboard_starts_the_chat_index_build(monkeypatch, no_index_build):
+    # So "Ask Buffett" doesn't wait for the Q&A library when the user started on the dashboard
+    at = _detail_app(monkeypatch)
+    assert not at.exception
+    assert no_index_build

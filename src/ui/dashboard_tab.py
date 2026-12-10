@@ -9,6 +9,7 @@ from src.fundamentals.fetch import ALIASES, get_statements
 from src.fundamentals.history import ratio_history
 from src.fundamentals.ratios import compute_ratios, estimate_eps
 from src.fundamentals.rules import RULES
+from src.ui.chat_support import start_warmup
 from src.ui.chat_theme import chat_css
 from src.ui.dashboard_support import format_value, ratio_table, result_text, stock_context
 from src.ui.ratio_detail import (
@@ -302,6 +303,7 @@ def _results(ticker: str, statements, chat_page=None) -> None:
 
 def render(chat_page=None):
     """chat_page: the chatbot's st.Page, so the "Ask Buffett" button can switch to it."""
+    start_warmup()  # build the Q&A index now, so "Ask Buffett" doesn't wait for it
     _page(chat_page)
     st.divider()
     st.caption(DISCLAIMER)
