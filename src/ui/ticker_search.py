@@ -23,6 +23,7 @@ class Resolution:
 
     ticker: str | None
     choices: list[tuple[str, str]] = field(default_factory=list)
+    name: str | None = None  # Yahoo's name for a ticker not in the built-in list
 
 
 def load_companies(path: Path = COMPANIES_CSV) -> pd.DataFrame:
@@ -77,7 +78,8 @@ def search_yahoo(text: str, search=yf.Search, limit: int = MAX_CHOICES) -> list[
         symbol = q.get("symbol", "")
         if q.get("quoteType") != "EQUITY" or not symbol or "." in symbol:
             continue
-        found.append((symbol, q.get("shortname") or q.get("longname") or symbol))
+        # longname first: Yahoo cuts shortname off ("Taiwan Semiconductor Manufactur")
+        found.append((symbol, q.get("longname") or q.get("shortname") or symbol))
     return found[:limit]
 
 
@@ -102,7 +104,7 @@ def resolve(
         found = []
     exact = next(((sym, name) for sym, name in found if sym == typed), None)
     if exact and (not named or text.strip() == text.strip().upper()):
-        return Resolution(typed)
+        return Resolution(typed, name=exact[1])
     if exact:
         return Resolution(None, [*named[: MAX_CHOICES - 1], exact])
     if len(named) == 1:

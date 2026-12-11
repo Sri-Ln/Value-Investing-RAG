@@ -178,6 +178,32 @@ def test_ratio_on_missing_statement_says_not_reported(monkeypatch):
     assert "No cash flow reported" in text
 
 
+def test_preferred_stock_not_reported_has_no_chart_or_years_note(monkeypatch):
+    # #52: "not reported" counts as 0 every year; no "$NaN" chart, no "Not enough years"
+    names = list(dashboard_tab.RATIO_INPUTS)
+    assert _detail_app(monkeypatch).get("vega_lite_chart")  # Gross Margin: the check can see one
+    at = _detail_app(monkeypatch, picked=names.index("Preferred Stock"))
+    assert not at.exception
+    assert not at.get("vega_lite_chart")
+    text = _text(at)
+    assert "Not reported by AAPL: Preferred Stock, so it counts as none." in text
+    assert "Not enough years" not in text
+
+
+def test_preferred_stock_reported_as_zero_says_so(monkeypatch):
+    statements = _three_periods()
+    statements["balance"].loc["Preferred Stock"] = [0.0, 0.0, 0.0]
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: statements)
+    at = AppTest.from_function(_script)
+    at.session_state["picked"] = list(dashboard_tab.RATIO_INPUTS).index("Preferred Stock")
+    at.run()
+    assert not at.exception
+    assert not at.get("vega_lite_chart")
+    text = _text(at)
+    assert "0 in every year, so there's no trend to draw." in text
+    assert "Not enough years" not in text
+
+
 def test_estimated_eps_shows_its_inputs(monkeypatch):
     statements = _three_periods()
     statements["income"].loc["Net Income Common Stockholders"] = [120.0, 100.0, 90.0]
@@ -284,6 +310,18 @@ def test_off_list_name_shows_did_you_mean(loaded):
     assert loaded[-1] == "DUOL"
     assert at.selectbox(key="picker").value == "DUOL · Duolingo, Inc."
     assert not any("Did you mean" in c.value for c in at.caption)
+
+
+def test_off_list_ticker_typed_exactly_shows_its_name(loaded):
+    # #42: a ticker outside the built-in list, typed exactly, keeps Yahoo's name
+    at = AppTest.from_function(_script)
+    for key, value in {"ticker": "AAPL", "found": {}, "choices": [], "picker": "DUOL"}.items():
+        at.session_state[key] = value
+    at.run()
+    at.button(key="analyze").click().run()
+    assert not at.exception
+    assert loaded[-1] == "DUOL"
+    assert "Duolingo, Inc. (DUOL)" in [s.value for s in at.subheader]
 
 
 def test_returning_to_the_page_keeps_the_company(loaded):

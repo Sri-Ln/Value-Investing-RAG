@@ -54,7 +54,37 @@ def test_search_yahoo_keeps_us_equities_only():
     assert search_yahoo("duolingo", search=fake) == [("DUOL", "Duolingo, Inc.")]
 
 
-def test_search_yahoo_limits_results_and_falls_back_to_longname():
+def test_search_yahoo_prefers_the_full_name():
+    # Yahoo cuts shortname off at about 31 characters (#42)
+    quotes = [
+        {
+            "symbol": "TSM",
+            "shortname": "Taiwan Semiconductor Manufactur",
+            "longname": "Taiwan Semiconductor Manufacturing Company Limited",
+            "quoteType": "EQUITY",
+        }
+    ]
+
+    def fake(text, **kwargs):
+        return SimpleNamespace(quotes=quotes)
+
+    assert search_yahoo("TSM", search=fake) == [
+        ("TSM", "Taiwan Semiconductor Manufacturing Company Limited")
+    ]
+
+
+def test_search_yahoo_limits_results_and_falls_back_to_shortname():
+    quotes = [
+        {"symbol": f"S{i}", "shortname": f"Name {i}", "quoteType": "EQUITY"} for i in range(6)
+    ]
+
+    def fake(text, **kwargs):
+        return SimpleNamespace(quotes=quotes)
+
+    assert search_yahoo("x", search=fake) == [(f"S{i}", f"Name {i}") for i in range(4)]
+
+
+def test_search_yahoo_limits_results_and_uses_longname_alone():
     quotes = [{"symbol": f"S{i}", "longname": f"Name {i}", "quoteType": "EQUITY"} for i in range(6)]
 
     def fake(text, **kwargs):
@@ -67,9 +97,12 @@ def test_resolve_listed_skips_search():
     assert resolve("aapl", COMPANIES, boom) == Resolution("AAPL", [])
 
 
-def test_resolve_exact_yahoo_symbol_loads():
+def test_resolve_exact_yahoo_symbol_loads_with_its_name():
+    # The name Yahoo returned is kept, so the heading isn't just the ticker (#42)
     found = [("PLTR", "Palantir Technologies Inc.")]
-    assert resolve("pltr", COMPANIES, lambda t: found) == Resolution("PLTR", [])
+    assert resolve("pltr", COMPANIES, lambda t: found) == Resolution(
+        "PLTR", [], "Palantir Technologies Inc."
+    )
 
 
 def test_resolve_name_offers_choices():
@@ -138,7 +171,7 @@ SNAP = [("SNAP", "Snap Inc."), ("SNA", "Snap-on Incorporated")]
 
 def test_exact_ticker_in_capitals_beats_a_list_name():
     # "SNAP" starts "Snap-on" (SNA), but typed in capitals it means the ticker
-    assert resolve("SNAP", SNAP_ON, lambda t: SNAP) == Resolution("SNAP", [])
+    assert resolve("SNAP", SNAP_ON, lambda t: SNAP) == Resolution("SNAP", [], "Snap Inc.")
 
 
 def test_lowercase_word_matching_a_name_and_a_ticker_offers_both():
@@ -151,4 +184,4 @@ def test_lowercase_word_matching_a_name_and_a_ticker_offers_both():
 
 def test_exact_symbol_anywhere_in_results_loads():
     found = [("NETS", "Netsol"), ("NET", "Cloudflare, Inc.")]
-    assert resolve("NET", COMPANIES, lambda t: found) == Resolution("NET", [])
+    assert resolve("NET", COMPANIES, lambda t: found) == Resolution("NET", [], "Cloudflare, Inc.")

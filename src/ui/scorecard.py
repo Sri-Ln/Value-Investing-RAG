@@ -38,8 +38,9 @@ def coverage_note(counts: dict[str, int], total: int) -> str:
     missing = counts["N/A"]
     if not missing:
         return f"All {total} rules could be checked."
-    rules = "rule" if missing == 1 else "rules"
+    # "rules" belongs to the total, so it stays plural; the verb follows the missing count
+    verb = "it doesn't" if missing == 1 else "they don't"
     return (
-        f"{missing} of {total} {rules} couldn't be checked (data not reported or ratio not "
-        "calculable), so they don't count toward the score."
+        f"{missing} of {total} rules couldn't be checked (data not reported or ratio not "
+        f"calculable), so {verb} count toward the score."
     )

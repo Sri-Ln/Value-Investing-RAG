@@ -64,8 +64,10 @@ def test_scorecard_counts():
 
 
 def test_coverage_note():
-    assert coverage_note({"Pass": 10, "Fail": 0, "N/A": 4}, 14).startswith(
-        "4 of 14 rules couldn't be checked"
-    )
-    assert coverage_note({"Pass": 13, "Fail": 0, "N/A": 1}, 14).startswith("1 of 14 rule ")
+    four = coverage_note({"Pass": 10, "Fail": 0, "N/A": 4}, 14)
+    assert four.startswith("4 of 14 rules couldn't be checked")
+    assert four.endswith("so they don't count toward the score.")
+    one = coverage_note({"Pass": 13, "Fail": 0, "N/A": 1}, 14)
+    assert one.startswith("1 of 14 rules couldn't be checked")
+    assert one.endswith("so it doesn't count toward the score.")
     assert coverage_note({"Pass": 14, "Fail": 0, "N/A": 0}, 14) == "All 14 rules could be checked."
