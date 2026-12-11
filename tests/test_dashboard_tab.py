@@ -6,7 +6,13 @@ from streamlit.testing.v1 import AppTest
 
 from src.fundamentals.ratios import RatioResult
 from src.ui import dashboard_tab
-from src.ui.dashboard_support import format_value, ratio_table, score, statement_table
+from src.ui.dashboard_support import (
+    format_amount,
+    format_value,
+    ratio_table,
+    score,
+    statement_table,
+)
 
 
 def test_format_value_by_kind():
@@ -16,6 +22,15 @@ def test_format_value_by_kind():
     assert format_value("Preferred Stock", 0.0) == "$0"
     assert format_value("Adjusted Debt to Equity", 0.456) == "0.46"
     assert format_value("Net Margin", None) == "N/A"
+
+
+def test_format_amount_uses_the_reporting_currency():
+    assert format_amount(3.809e12) == "$3.81T"
+    assert format_amount(3.809e12, "TWD") == "TWD 3.81T"
+    assert format_amount(-2.5e9) == "-$2.50B"
+    assert format_amount(-2.5e9, "TWD") == "-TWD 2.50B"
+    assert format_value("Treasury Stock", 2.5e9, "EUR") == "EUR 2.50B"
+    assert format_value("Gross Margin", 0.4567, "TWD") == "45.7%"  # ratios have no currency
 
 
 def test_result_comes_from_passed_not_value():
@@ -61,11 +76,19 @@ def no_index_build(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_currency_lookup(monkeypatch):
+    """No network: the reporting currency is unknown (shown as US dollars) unless a test sets it."""
+    monkeypatch.setattr(dashboard_tab, "get_currency", lambda t: None)
+
+
+@pytest.fixture(autouse=True)
 def clear_cache():
     dashboard_tab.load_statements.clear()
+    dashboard_tab.load_currency.clear()
     dashboard_tab.search_companies.clear()
     yield
     dashboard_tab.load_statements.clear()
+    dashboard_tab.load_currency.clear()
     dashboard_tab.search_companies.clear()
 
 
@@ -176,6 +199,26 @@ def test_coverage_note_and_disclaimer_footer(monkeypatch):
     text = _text(_detail_app(monkeypatch))
     assert "couldn't be checked" in text
     assert "not investment advice" in text
+
+
+def _statement_text(at):
+    return " ".join(str(v) for df in at.dataframe for v in df.value.to_numpy().ravel())
+
+
+def test_non_usd_company_shows_its_currency_and_a_note(monkeypatch):
+    monkeypatch.setattr(dashboard_tab, "get_currency", lambda t: "TWD")
+    at = _detail_app(monkeypatch)
+    assert not at.exception
+    assert "Amounts are in TWD" in _text(at)
+    assert "TWD 400" in _statement_text(at)
+    assert "$400" not in _statement_text(at)
+
+
+def test_usd_company_shows_dollars_and_no_note(monkeypatch):
+    at = _detail_app(monkeypatch)
+    assert not at.exception
+    assert "Amounts are in" not in _text(at)
+    assert "$400" in _statement_text(at)
 
 
 def _one_period():

@@ -75,3 +75,21 @@ def get_statements(ticker: str) -> dict[str, pd.DataFrame]:
     if all(df.empty for df in statements.values()):
         raise ValueError(f"No financial statements found for '{symbol}'. Check the ticker.")
     return statements
+
+
+def get_currency(ticker: str) -> str | None:
+    """The currency the statements are reported in (e.g. "TWD" for TSM), or None if unknown.
+
+    yfinance only has it in Ticker.info ("financialCurrency"); the statement tables carry none.
+    Never raises: a failed lookup must not break the dashboard.
+    """
+    symbol = (ticker or "").strip().upper()
+    if not symbol:
+        return None
+    try:
+        import yfinance as yf
+
+        code = yf.Ticker(symbol).info.get("financialCurrency")
+    except Exception:
+        return None
+    return code.strip().upper() if isinstance(code, str) and code.strip() else None

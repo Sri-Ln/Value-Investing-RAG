@@ -60,6 +60,12 @@ def test_cell_formats_by_row_kind():
     assert cell("Total Revenue", 4.1e11) == "$410.00B"
 
 
+def test_cell_uses_the_reporting_currency():
+    assert cell("Total Revenue", 3.809e12, "TWD") == "TWD 3.81T"
+    assert cell("Basic EPS", 32.4, "TWD") == "TWD 32.40"
+    assert cell("Ordinary Shares Number", 2.59e10, "TWD") == "25.90B shares"  # no currency
+
+
 def test_statement_view_pins_used_rows_first():
     cols = [pd.Timestamp("2025-09-30"), pd.Timestamp("2024-09-30")]
     df = pd.DataFrame(
