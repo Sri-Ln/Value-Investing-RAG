@@ -94,3 +94,15 @@ def test_stock_chip_suggestions_data_chip_and_message_tag_are_styled():
     for key in ("attach", "suggest", "datachip", "msgatt"):
         assert f'[class*="st-key-{key}' in css
     assert "stock-tag" not in css
+
+
+def test_chat_about_button_is_tinted_not_outlined():
+    css = chat_css()
+    rule = re.search(r"\.st-key-chat-about button \{([^}]*)\}", css)
+    assert rule, "no rule for the dashboard's Chat about button"
+    body = rule.group(1)
+    assert "background: oklch(0.955 0.025 268)" in body  # soft primary tint
+    assert "color: oklch(0.40 0.15 268)" in body
+    assert "border: 1px solid transparent" in body
+    assert ".st-key-chat-about button:hover" in css
+    assert ".st-key-chat-about button:focus-visible" in css

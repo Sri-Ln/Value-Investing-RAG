@@ -18,23 +18,35 @@ STATEMENT_TITLES = {"income": "Income", "balance": "Balance sheet", "cashflow": 
 RESULT_TEXT = {True: "Pass", False: "Fail", None: "N/A"}
 
 
-def format_amount(value: float) -> str:
-    """$1.23B style. Negative amounts keep their sign."""
+def format_number(value: float) -> str:
+    """3.81T style, no currency. Negative numbers keep their sign."""
     sign = "-" if value < 0 else ""
     value = abs(value)
     for unit, size in (("T", 1e12), ("B", 1e9), ("M", 1e6), ("K", 1e3)):
         if value >= size:
-            return f"{sign}${value / size:.2f}{unit}"
-    return f"{sign}${value:,.0f}"
+            return f"{sign}{value / size:.2f}{unit}"
+    return f"{sign}{value:,.0f}"
 
 
-def format_value(name: str, value: float | None) -> str:
+def currency_prefix(currency: str = "USD") -> str:
+    """Dollar sign for US dollars, otherwise the ISO code and a space ("TWD ")."""
+    return "$" if currency == "USD" else f"{currency} "
+
+
+def format_amount(value: float, currency: str = "USD") -> str:
+    """$1.23B for US dollars, TWD 1.23B for other currencies. Negative amounts keep their sign."""
+    number = format_number(value)
+    sign, number = ("-", number[1:]) if number.startswith("-") else ("", number)
+    return f"{sign}{currency_prefix(currency)}{number}"
+
+
+def format_value(name: str, value: float | None, currency: str = "USD") -> str:
     if value is None:
         return "N/A"
     if name in PERCENT_RATIOS:
         return f"{value:.1%}"
     if name in AMOUNT_RATIOS:
-        return format_amount(value)
+        return format_amount(value, currency)
     if name in MULTIPLE_RATIOS:
         return f"{value:.2f}x"
     return f"{value:.2f}"
@@ -45,22 +57,24 @@ def result_text(passed: bool | None) -> str:
     return RESULT_TEXT[passed]
 
 
-def stock_context(ticker: str, name: str | None, ratios: list[RatioResult]) -> StockContext:
+def stock_context(
+    ticker: str, name: str | None, ratios: list[RatioResult], currency: str = "USD"
+) -> StockContext:
     """The ratio results as the chatbot gets them (#19): values formatted as on the dashboard."""
     rows = tuple(
-        RatioRow(r.name, format_value(r.name, r.value), r.rule, result_text(r.passed))
+        RatioRow(r.name, format_value(r.name, r.value, currency), r.rule, result_text(r.passed))
         for r in ratios
     )
     return StockContext(ticker, name, rows)
 
 
-def ratio_table(ratios: list[RatioResult]) -> pd.DataFrame:
+def ratio_table(ratios: list[RatioResult], currency: str = "USD") -> pd.DataFrame:
     return pd.DataFrame(
         [
             {
                 "Ratio": r.name,
                 "Statement": STATEMENT_TITLES.get(r.statement, r.statement),
-                "Value": format_value(r.name, r.value),
+                "Value": format_value(r.name, r.value, currency),
                 "Rule": r.rule,
                 "Result": result_text(r.passed),
             }

@@ -8,7 +8,14 @@ import pandas as pd
 
 from src.fundamentals.fetch import ALIASES
 from src.fundamentals.rules import PERCENT_RATIOS, evaluate
-from src.ui.dashboard_support import AMOUNT_RATIOS, format_amount, format_value, result_text
+from src.ui.dashboard_support import (
+    AMOUNT_RATIOS,
+    currency_prefix,
+    format_amount,
+    format_number,
+    format_value,
+    result_text,
+)
 
 PRIMARY = "#263d97"
 HIGHLIGHT = "background-color: #e9edf9; font-weight: 600"
@@ -80,33 +87,33 @@ def pass_count(name: str, series: pd.Series) -> tuple[int, int]:
     return sum(bool(evaluate(name, v)) for v in years), len(years)
 
 
-def cell(label: str, value) -> str:
-    """A statement value as text: dollars, EPS in dollars and cents, or a share count."""
+def cell(label: str, value, currency: str = "USD") -> str:
+    """A statement value as text: an amount, EPS with two decimals, or a share count."""
     if value is None or pd.isna(value):
         return "—"
     if "Rate" in label:  # e.g. Tax Rate For Calcs
         return f"{value:.1%}"
     if "EPS" in label:
-        return f"${value:.2f}"
+        return f"{currency_prefix(currency)}{value:.2f}"
     if "Share" in label or "Number" in label:
-        return format_amount(value).replace("$", "") + " shares"
-    return format_amount(value)
+        return format_number(value) + " shares"
+    return format_amount(value, currency)
 
 
-def statement_view(df: pd.DataFrame, pinned: list[str]) -> pd.DataFrame:
+def statement_view(df: pd.DataFrame, pinned: list[str], currency: str = "USD") -> pd.DataFrame:
     """Statement as text with a Row column; pinned rows first, empty rows dropped."""
     df = df.dropna(how="all")
     pinned = [r for r in pinned if r in df.index]
     df = pd.concat([df.loc[pinned], df.drop(index=pinned)])
     out = pd.DataFrame(
-        [[cell(label, v) for v in row] for label, row in df.iterrows()],
+        [[cell(label, v, currency) for v in row] for label, row in df.iterrows()],
         columns=fy_labels(df.columns),
     )
     out.insert(0, "Row", list(df.index))
     return out
 
 
-def trend_chart(name: str, series: pd.Series) -> alt.LayerChart | None:
+def trend_chart(name: str, series: pd.Series, currency: str = "USD") -> alt.LayerChart | None:
     """Line of the ratio by fiscal year with Buffett's line dashed. None under 2 years."""
     s = series.dropna()
     if len(s) < 2:
@@ -116,17 +123,20 @@ def trend_chart(name: str, series: pd.Series) -> alt.LayerChart | None:
             "fy": fy_labels(s.index),
             "period": [str(p)[:10] for p in s.index],
             "value": s.values,
-            "shown": [format_value(name, v) for v in s.values],
+            "shown": [format_value(name, v, currency) for v in s.values],
             "result": [result_text(evaluate(name, v)) for v in s.values],
         }
     )
+    title = None
     if name in PERCENT_RATIOS:
         y_axis = alt.Axis(format=".0%")
-    elif name in AMOUNT_RATIOS:  # $2G -> $2B
-        y_axis = alt.Axis(format="$~s", labelExpr="replace(datum.label, 'G', 'B')")
+    elif name in AMOUNT_RATIOS:  # $2G -> $2B; other currencies: plain 2B, code in the title
+        usd = currency == "USD"
+        y_axis = alt.Axis(format="$~s" if usd else "~s", labelExpr="replace(datum.label, 'G', 'B')")
+        title = None if usd else currency
     else:  # plain ratios and multiples: 0.8, 1.25
         y_axis = alt.Axis(format=".2~f")
-    y_axis.title, y_axis.gridColor = None, "#eef0f4"
+    y_axis.title, y_axis.gridColor = title, "#eef0f4"
     # Explicit year order: Streamlit reuses the chart between companies and would otherwise
     # append years the previous company didn't have at the end.
     order = list(data["fy"])
