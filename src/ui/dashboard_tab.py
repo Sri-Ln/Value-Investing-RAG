@@ -5,7 +5,7 @@ import logging
 import pandas as pd
 import streamlit as st
 
-from src.fundamentals.fetch import ALIASES, get_statements
+from src.fundamentals.fetch import ALIASES, get_currency, get_statements
 from src.fundamentals.history import ratio_history
 from src.fundamentals.ratios import compute_ratios, estimate_eps
 from src.fundamentals.rules import RULES
@@ -42,6 +42,7 @@ EPS_NOTE = (
     "year-end shares outstanding. That runs about 1–2% high for companies that buy back "
     "stock, which barely moves the year-over-year growth."
 )
+CURRENCY_NOTE = "Amounts are in {currency}, as the company reports them. Ratios aren't affected."
 DISCLAIMER = (
     "Buffett's financial statement rules of thumb screen for business quality. They aren't a "
     "buy or sell signal on their own: Buffett also weighs whether he understands the business, "
@@ -53,6 +54,12 @@ DISCLAIMER = (
 @st.cache_data(ttl=3 * 3600, show_spinner=False)
 def load_statements(ticker: str):
     return get_statements(ticker)
+
+
+@st.cache_data(ttl=3 * 3600, show_spinner=False)
+def load_currency(ticker: str) -> str:
+    """The statements' reporting currency; US dollars when yfinance doesn't say."""
+    return get_currency(ticker) or "USD"
 
 
 @st.cache_data(show_spinner=False)
@@ -148,9 +155,9 @@ def _ticker_input():
     return (None if state.choices else state.ticker), chat_slot
 
 
-def _ratio_table(ratios) -> int:
+def _ratio_table(ratios, currency: str) -> int:
     """All 14 ratios; click any cell to pick its row. Returns the picked row index."""
-    table = ratio_table(ratios)[["Ratio", "Value", "Rule", "Result"]]
+    table = ratio_table(ratios, currency)[["Ratio", "Value", "Rule", "Result"]]
     event = st.dataframe(
         table.style.map(lambda v: RESULT_COLORS.get(v, ""), subset=["Result"]),
         width="stretch",
@@ -174,7 +181,7 @@ def _missing_note(ticker: str, name: str, missing: list[str]) -> str:
     return f"Not reported by {ticker}: {rows}, so this ratio shows N/A."
 
 
-def _detail_card(ticker: str, r, statements, history) -> list[str]:
+def _detail_card(ticker: str, r, statements, history, currency: str) -> list[str]:
     """Trend, rule and source rows for one ratio. Returns the row labels it used."""
     statement, items = RATIO_INPUTS[r.name]
     df = statements.get(statement)
@@ -189,10 +196,10 @@ def _detail_card(ticker: str, r, statements, history) -> list[str]:
         top[0].markdown(f"#### {r.name}")
         top[1].markdown(BADGES[result_text(r.passed)], text_alignment="right")
         st.markdown(
-            f"**{format_value(r.name, r.value)}** · Buffett's rule: {r.rule}"
+            f"**{format_value(r.name, r.value, currency)}** · Buffett's rule: {r.rule}"
             + (f" · passed {passed} of {years} years" if years else "")
         )
-        chart = trend_chart(r.name, series)
+        chart = trend_chart(r.name, series, currency)
         if chart is not None:
             st.altair_chart(chart, width="stretch")
         elif not missing:  # a missing row already gets a "Not reported" note below
@@ -202,12 +209,12 @@ def _detail_card(ticker: str, r, statements, history) -> list[str]:
         st.caption(RULES[r.name][1])
         estimate = estimate_eps(statements) if r.name == "EPS Growth" and not found else None
         if estimate is not None:
-            _source_rows(statement_view(estimate.dropna(axis=1, how="all"), []))
+            _source_rows(statement_view(estimate.dropna(axis=1, how="all"), [], currency))
             st.caption(EPS_NOTE.format(ticker=ticker))
             st.caption("Source: Income statement (highlighted below) and balance sheet.")
             return [estimate.index[0]]  # the net income row, on the income statement
         if found:
-            _source_rows(statement_view(df.loc[found], found))
+            _source_rows(statement_view(df.loc[found], found, currency))
         if missing:
             st.caption(_missing_note(ticker, r.name, missing))
         where = STATEMENT_NAMES[statement]
@@ -224,7 +231,7 @@ def _source_rows(table: pd.DataFrame) -> None:
     )
 
 
-def _statements(r, used: list[str], statements) -> None:
+def _statements(r, used: list[str], statements, currency: str) -> None:
     """The statement the picked ratio reads, its rows highlighted and pinned on top."""
     st.subheader("Financial statements", anchor=False)
     statement = RATIO_INPUTS[r.name][0]
@@ -241,7 +248,7 @@ def _statements(r, used: list[str], statements) -> None:
         st.info(f"No {pick.lower()} reported for this ticker.")
         return
     highlight = used if key == statement else []
-    table = statement_view(df, highlight)
+    table = statement_view(df, highlight, currency)
     styled = table.style.apply(
         lambda row: [HIGHLIGHT if row["Row"] in highlight else ""] * len(row), axis=1
     )
@@ -256,16 +263,16 @@ def _statements(r, used: list[str], statements) -> None:
         st.caption(f"Highlighted and moved to the top: the rows {r.name} uses.")
 
 
-def _ratio_explorer(ticker: str, statements) -> None:
+def _ratio_explorer(ticker: str, statements, currency: str) -> None:
     """Ratio table, detail card and statements. Not an st.fragment: a fragment inside the
     st.empty slot that swaps skeleton for page blanks the page in the browser."""
     ratios = compute_ratios(statements)
     left, right = st.columns([5, 6], gap="large")
     with left:
-        r = ratios[_ratio_table(ratios)]
+        r = ratios[_ratio_table(ratios, currency)]
     with right:
-        used = _detail_card(ticker, r, statements, ratio_history(statements))
-    _statements(r, used, statements)
+        used = _detail_card(ticker, r, statements, ratio_history(statements), currency)
+    _statements(r, used, statements, currency)
 
 
 def _skeleton() -> None:
@@ -291,21 +298,25 @@ def _chat_button(slot, ticker: str) -> bool:
     )
 
 
-def _results(ticker: str, statements, chat_page=None, chat_slot=None) -> None:
+def _results(
+    ticker: str, statements, chat_page=None, chat_slot=None, currency: str = "USD"
+) -> None:
     ratios = compute_ratios(statements)
     name = _names().get(ticker)
     clicked = chat_slot is not None and _chat_button(chat_slot, ticker)
     if clicked:
         # Attached, not asked: the chat page shows it above the input with suggested questions
-        st.session_state.stock = stock_context(ticker, name, ratios)
+        st.session_state.stock = stock_context(ticker, name, ratios, currency)
         if chat_page is not None:
             st.switch_page(chat_page)
     head = st.columns(**HEAD_ROW)
     with head[0]:
         st.subheader(f"{name} ({ticker})" if name else ticker, anchor=False)
+        if currency != "USD":
+            st.caption(CURRENCY_NOTE.format(currency=currency))
     with head[1]:
         render_scorecard(ratios)
-    _ratio_explorer(ticker, statements)
+    _ratio_explorer(ticker, statements, currency)
 
 
 def render(chat_page=None):
@@ -337,6 +348,7 @@ def _page(chat_page=None):
         slot.empty()
         st.error("Couldn't reach the market data service. Please try again in a minute.")
         return
+    currency = load_currency(ticker)  # never raises; "USD" when unknown
     with slot.container():  # replaces the skeleton in place, so nothing below jumps
-        _results(ticker, statements, chat_page, chat_slot)
+        _results(ticker, statements, chat_page, chat_slot, currency)
     st.session_state._shown = ticker
