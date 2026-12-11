@@ -277,7 +277,7 @@ def test_skeleton_and_page_share_the_heading_row_layout(monkeypatch):
     assert calls[0] == skeleton_head
 
 
-# --- Issue #19: "Ask Buffett about this stock" ---------------------------------------
+# --- Issue #19: "Chat about TICKER" (attach the stock to the chat) ---------------------------------------
 
 
 def test_stock_context_formats_each_ratio():
@@ -298,9 +298,26 @@ def test_stock_context_formats_each_ratio():
     )
 
 
-def test_ask_button_attaches_the_stock_without_asking(monkeypatch):
+def _keys(at) -> list[str]:
+    return [b.key for b in at.button]
+
+
+def test_chat_button_sits_right_after_analyze(monkeypatch):
     at = _detail_app(monkeypatch)
-    at.button(key="ask-buffett").click().run()
+    keys = _keys(at)
+    assert keys[keys.index("analyze") + 1] == "chat-about"
+    button = at.button(key="chat-about")
+    assert button.label == "Chat about AAPL"
+    assert button.help == (
+        "Opens the chatbot with AAPL's ratio results attached. "
+        "Answers draw on Buffett's principles from our Q&A dataset."
+    )
+    assert not any("Ask Buffett" in (b.label or "") for b in at.button)
+
+
+def test_chat_button_attaches_the_stock_without_asking(monkeypatch):
+    at = _detail_app(monkeypatch)
+    at.button(key="chat-about").click().run()
     assert not at.exception
     assert at.session_state["stock"].ticker == "AAPL"
     assert at.session_state["stock"].name == "Apple Inc."
@@ -308,26 +325,48 @@ def test_ask_button_attaches_the_stock_without_asking(monkeypatch):
     assert "pending_question" not in at.session_state
 
 
-def test_ask_button_replaces_the_previous_stock(monkeypatch):
+def test_chat_button_replaces_the_previous_stock(monkeypatch):
     from src.rag.stock import StockContext
 
     monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: _three_periods())
     at = AppTest.from_function(_script)
     at.session_state["stock"] = StockContext("KO", "Coca-Cola", ())
     at.run()
-    at.button(key="ask-buffett").click().run()
+    at.button(key="chat-about").click().run()
     assert at.session_state["stock"].ticker == "AAPL"
 
 
+def test_no_chat_button_when_the_company_fails_to_load(monkeypatch):
+    def fail(ticker):
+        raise ValueError("No financial statements found")
+
+    monkeypatch.setattr(dashboard_tab, "get_statements", fail)
+    at = AppTest.from_function(_script).run()
+    assert not at.exception
+    assert "chat-about" not in _keys(at)
+
+
+def test_no_chat_button_while_did_you_mean_is_open(monkeypatch):
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: _three_periods())
+    at = AppTest.from_function(_script)
+    at.session_state["ticker"] = "AAPL"
+    at.session_state["found"] = {}
+    at.session_state["choices"] = [("DUOL", "Duolingo, Inc.")]
+    at.session_state["query"] = "duo"
+    at.run()
+    assert not at.exception
+    assert "chat-about" not in _keys(at)
+
+
 def test_dashboard_starts_the_chat_index_build(monkeypatch, no_index_build):
-    # So "Ask Buffett" doesn't wait for the Q&A library when the user started on the dashboard
+    # So the chat doesn't wait for the Q&A library when the user started on the dashboard
     at = _detail_app(monkeypatch)
     assert not at.exception
     assert no_index_build
 
 
-def test_skeleton_holds_a_place_for_the_ask_button(monkeypatch):
-    # Without it the company name jumps up when the page replaces the skeleton
+def test_skeleton_heading_has_only_the_company_name(monkeypatch):
+    # The button moved to the search row, so the heading column holds just the name
     from streamlit.delta_generator import DeltaGenerator
 
     sizes = []
@@ -339,4 +378,4 @@ def test_skeleton_holds_a_place_for_the_ask_button(monkeypatch):
 
     monkeypatch.setattr(DeltaGenerator, "skeleton", spy)
     dashboard_tab._skeleton()  # bare mode: no app needed to record the placeholder sizes
-    assert sizes[:2] == [(40, "stretch"), (dashboard_tab.BUTTON_HEIGHT, dashboard_tab.ASK_WIDTH)]
+    assert sizes[:2] == [(40, "stretch"), (142, "stretch")]  # name, then the tiles

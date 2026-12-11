@@ -43,9 +43,9 @@ STARTER_QUESTIONS: tuple[str, ...] = (
 def suggested_questions(ticker: str) -> list[str]:
     """Shown above the input when a stock is attached; clicking one fills the input (#19)."""
     return [
-        f"What does Buffett think about {ticker} stock?",
+        f"How does {ticker} measure up to Buffett's principles?",
         f"Which of Buffett's rules does {ticker} fail, and why do they matter?",
-        f"Is {ticker}'s debt level acceptable to Buffett?",
+        f"Is {ticker}'s debt level acceptable by Buffett's standards?",
     ]
 
 

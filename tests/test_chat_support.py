@@ -157,7 +157,7 @@ def test_suggested_questions_name_the_ticker():
     from src.ui.chat_support import suggested_questions
 
     assert suggested_questions("AAPL") == [
-        "What does Buffett think about AAPL stock?",
+        "How does AAPL measure up to Buffett's principles?",
         "Which of Buffett's rules does AAPL fail, and why do they matter?",
-        "Is AAPL's debt level acceptable to Buffett?",
+        "Is AAPL's debt level acceptable by Buffett's standards?",
     ]
