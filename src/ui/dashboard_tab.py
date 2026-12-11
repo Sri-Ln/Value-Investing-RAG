@@ -180,6 +180,7 @@ def _detail_card(ticker: str, r, statements, history) -> list[str]:
     df = statements.get(statement)
     labels = used_rows(df, items)
     found = [label for label in labels if label]
+    missing = [item for item, label in zip(items, labels, strict=True) if not label]
     series = history[r.name] if r.name in history else pd.Series(dtype=float)
     passed, years = pass_count(r.name, series)
 
@@ -192,10 +193,10 @@ def _detail_card(ticker: str, r, statements, history) -> list[str]:
             + (f" · passed {passed} of {years} years" if years else "")
         )
         chart = trend_chart(r.name, series)
-        if chart is None:
-            st.caption("Not enough years of data to draw a trend.")
-        else:
+        if chart is not None:
             st.altair_chart(chart, width="stretch")
+        elif not missing:  # a missing row already gets a "Not reported" note below
+            st.caption("Not enough years of data to draw a trend.")
 
         st.markdown("**How it's calculated**")
         st.caption(RULES[r.name][1])
@@ -207,7 +208,6 @@ def _detail_card(ticker: str, r, statements, history) -> list[str]:
             return [estimate.index[0]]  # the net income row, on the income statement
         if found:
             _source_rows(statement_view(df.loc[found], found))
-        missing = [item for item, label in zip(items, labels, strict=True) if not label]
         if missing:
             st.caption(_missing_note(ticker, r.name, missing))
         where = STATEMENT_NAMES[statement]
