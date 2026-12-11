@@ -54,7 +54,37 @@ def test_search_yahoo_keeps_us_equities_only():
     assert search_yahoo("duolingo", search=fake) == [("DUOL", "Duolingo, Inc.")]
 
 
-def test_search_yahoo_limits_results_and_falls_back_to_longname():
+def test_search_yahoo_prefers_the_full_name():
+    # Yahoo cuts shortname off at about 31 characters (#42)
+    quotes = [
+        {
+            "symbol": "TSM",
+            "shortname": "Taiwan Semiconductor Manufactur",
+            "longname": "Taiwan Semiconductor Manufacturing Company Limited",
+            "quoteType": "EQUITY",
+        }
+    ]
+
+    def fake(text, **kwargs):
+        return SimpleNamespace(quotes=quotes)
+
+    assert search_yahoo("TSM", search=fake) == [
+        ("TSM", "Taiwan Semiconductor Manufacturing Company Limited")
+    ]
+
+
+def test_search_yahoo_limits_results_and_falls_back_to_shortname():
+    quotes = [
+        {"symbol": f"S{i}", "shortname": f"Name {i}", "quoteType": "EQUITY"} for i in range(6)
+    ]
+
+    def fake(text, **kwargs):
+        return SimpleNamespace(quotes=quotes)
+
+    assert search_yahoo("x", search=fake) == [(f"S{i}", f"Name {i}") for i in range(4)]
+
+
+def test_search_yahoo_limits_results_and_uses_longname_alone():
     quotes = [{"symbol": f"S{i}", "longname": f"Name {i}", "quoteType": "EQUITY"} for i in range(6)]
 
     def fake(text, **kwargs):

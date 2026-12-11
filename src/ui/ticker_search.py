@@ -78,7 +78,8 @@ def search_yahoo(text: str, search=yf.Search, limit: int = MAX_CHOICES) -> list[
         symbol = q.get("symbol", "")
         if q.get("quoteType") != "EQUITY" or not symbol or "." in symbol:
             continue
-        found.append((symbol, q.get("shortname") or q.get("longname") or symbol))
+        # longname first: Yahoo cuts shortname off ("Taiwan Semiconductor Manufactur")
+        found.append((symbol, q.get("longname") or q.get("shortname") or symbol))
     return found[:limit]
 
 
