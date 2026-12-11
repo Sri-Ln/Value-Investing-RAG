@@ -2,7 +2,7 @@
 
 from src.rag.ingest import get_index
 
-TOP_K = 2
+TOP_K = 3  # eval with the ~4,400-pair dataset: top-2 77%, top-3 86%
 
 
 def retrieve(question: str, k: int = TOP_K) -> list[dict]:
