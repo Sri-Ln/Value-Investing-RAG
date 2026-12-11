@@ -32,8 +32,6 @@ BADGES = {"Pass": ":green-badge[Pass]", "Fail": ":red-badge[Fail]", "N/A": ":gra
 SEARCH_WIDTH = 440  # px: tickers and names are short
 STATEMENT_HEIGHT = 420  # px, about 10 rows; the rows a ratio uses are pinned on top
 CARD_HEIGHT = 620  # px, the detail card's skeleton
-BUTTON_HEIGHT = 40  # px, the "Ask Buffett" button (measured in the browser)
-ASK_WIDTH = 184  # px, about the button's width with a ticker
 # Heading row (company name | tiles). The skeleton and the page must use the same layout:
 # Streamlit reuses the row, so a different alignment makes the name jump while loading.
 HEAD_ROW = {"spec": [5, 6], "gap": "large", "vertical_alignment": "center"}
@@ -102,8 +100,12 @@ def _submit() -> None:
         st.session_state.query = text
 
 
-def _ticker_input() -> str | None:
-    """Searchable company/ticker picker, Analyze button and suggested tickers."""
+def _ticker_input():
+    """Searchable company/ticker picker, Analyze button and suggested tickers.
+
+    Returns (ticker or None, slot right after Analyze for the "Chat about" button).
+    The slot stays empty until the company has loaded.
+    """
     state = st.session_state
     if "ticker" not in state:
         state.found, state.choices = {}, []
@@ -127,6 +129,7 @@ def _ticker_input() -> str | None:
             width=SEARCH_WIDTH,
         )
         st.button("Analyze", key="analyze", type="primary", on_click=_submit)
+        chat_slot = st.empty()
 
     if state.choices:
         st.caption(f'No exact match for "{state.query}". Did you mean:')
@@ -142,7 +145,7 @@ def _ticker_input() -> str | None:
     with st.container(horizontal=True, key="starters-suggest"):
         for symbol in SUGGESTED:
             st.button(_label(symbol), key=f"suggest-{symbol}", on_click=_load, args=(symbol,))
-    return None if state.choices else state.ticker
+    return (None if state.choices else state.ticker), chat_slot
 
 
 def _ratio_table(ratios) -> int:
@@ -269,45 +272,52 @@ def _skeleton() -> None:
     """Animated placeholders in the page's shape while a new company loads (no CSS)."""
     head = st.columns(**HEAD_ROW)
     head[0].skeleton(height=40)  # company heading
-    head[0].skeleton(height=BUTTON_HEIGHT, width=ASK_WIDTH)  # "Ask Buffett" button
     head[1].skeleton(height=142)  # summary tiles + coverage note (measured in the browser)
     body = st.columns([5, 6], gap="large")
     body[0].skeleton(height=(len(RULES) + 1) * ROW_HEIGHT + 3)  # ratio table
     body[1].skeleton(height=CARD_HEIGHT)  # detail card
 
 
-def _results(ticker: str, statements, chat_page=None) -> None:
-    head = st.columns(**HEAD_ROW)
+def _chat_button(slot, ticker: str) -> bool:
+    """Tinted button beside Analyze (styled in chat_theme). True when clicked."""
+    return slot.button(
+        f"Chat about {ticker}",
+        key="chat-about",
+        icon=":material/forum:",
+        help=(
+            f"Opens the chatbot with {ticker}'s ratio results attached. "
+            "Answers draw on Buffett's principles from our Q&A dataset."
+        ),
+    )
+
+
+def _results(ticker: str, statements, chat_page=None, chat_slot=None) -> None:
     ratios = compute_ratios(statements)
-    with head[0]:
-        name = _names().get(ticker)
-        st.subheader(f"{name} ({ticker})" if name else ticker, anchor=False)
-        asked = st.button(
-            f"Ask Buffett about {ticker}",
-            key="ask-buffett",
-            icon=":material/forum:",
-            help="Open the chatbot with this company's ratio results attached",
-        )
-    with head[1]:
-        render_scorecard(ratios)
-    if asked:
+    name = _names().get(ticker)
+    clicked = chat_slot is not None and _chat_button(chat_slot, ticker)
+    if clicked:
         # Attached, not asked: the chat page shows it above the input with suggested questions
         st.session_state.stock = stock_context(ticker, name, ratios)
         if chat_page is not None:
             st.switch_page(chat_page)
+    head = st.columns(**HEAD_ROW)
+    with head[0]:
+        st.subheader(f"{name} ({ticker})" if name else ticker, anchor=False)
+    with head[1]:
+        render_scorecard(ratios)
     _ratio_explorer(ticker, statements)
 
 
 def render(chat_page=None):
-    """chat_page: the chatbot's st.Page, so the "Ask Buffett" button can switch to it."""
-    start_warmup()  # build the Q&A index now, so "Ask Buffett" doesn't wait for it
+    """chat_page: the chatbot's st.Page, so the "Chat about" button can switch to it."""
+    start_warmup()  # build the Q&A index now, so the chat doesn't wait for it
     _page(chat_page)
     st.divider()
     st.caption(DISCLAIMER)
 
 
 def _page(chat_page=None):
-    ticker = _ticker_input()
+    ticker, chat_slot = _ticker_input()
     if not ticker:
         if not st.session_state.choices:
             st.info("Search for a company or ticker, e.g. Apple or KO.")
@@ -328,5 +338,5 @@ def _page(chat_page=None):
         st.error("Couldn't reach the market data service. Please try again in a minute.")
         return
     with slot.container():  # replaces the skeleton in place, so nothing below jumps
-        _results(ticker, statements, chat_page)
+        _results(ticker, statements, chat_page, chat_slot)
     st.session_state._shown = ticker
