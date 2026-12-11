@@ -53,6 +53,14 @@ def _script():
 
 
 @pytest.fixture(autouse=True)
+def no_index_build(monkeypatch):
+    """The dashboard starts the chatbot's index build; tests never build it."""
+    calls = []
+    monkeypatch.setattr(dashboard_tab, "start_warmup", lambda: calls.append(1))
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def clear_cache():
     dashboard_tab.load_statements.clear()
     dashboard_tab.search_companies.clear()
@@ -267,3 +275,68 @@ def test_skeleton_and_page_share_the_heading_row_layout(monkeypatch):
     calls.clear()
     dashboard_tab._results("AAPL", _one_period())
     assert calls[0] == skeleton_head
+
+
+# --- Issue #19: "Ask Buffett about this stock" ---------------------------------------
+
+
+def test_stock_context_formats_each_ratio():
+    from src.rag.stock import RatioRow, StockContext
+    from src.ui.dashboard_support import stock_context
+
+    ratios = [
+        RatioResult("Gross Margin", "income", 0.71, "40% or higher", True),
+        RatioResult("Treasury Stock", "balance", None, "Exists", None),
+    ]
+    assert stock_context("NVDA", "NVIDIA Corp", ratios) == StockContext(
+        "NVDA",
+        "NVIDIA Corp",
+        (
+            RatioRow("Gross Margin", "71.0%", "40% or higher", "Pass"),
+            RatioRow("Treasury Stock", "N/A", "Exists", "N/A"),
+        ),
+    )
+
+
+def test_ask_button_attaches_the_stock_without_asking(monkeypatch):
+    at = _detail_app(monkeypatch)
+    at.button(key="ask-buffett").click().run()
+    assert not at.exception
+    assert at.session_state["stock"].ticker == "AAPL"
+    assert at.session_state["stock"].name == "Apple Inc."
+    assert len(at.session_state["stock"].ratios) == len(dashboard_tab.RULES)
+    assert "pending_question" not in at.session_state
+
+
+def test_ask_button_replaces_the_previous_stock(monkeypatch):
+    from src.rag.stock import StockContext
+
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: _three_periods())
+    at = AppTest.from_function(_script)
+    at.session_state["stock"] = StockContext("KO", "Coca-Cola", ())
+    at.run()
+    at.button(key="ask-buffett").click().run()
+    assert at.session_state["stock"].ticker == "AAPL"
+
+
+def test_dashboard_starts_the_chat_index_build(monkeypatch, no_index_build):
+    # So "Ask Buffett" doesn't wait for the Q&A library when the user started on the dashboard
+    at = _detail_app(monkeypatch)
+    assert not at.exception
+    assert no_index_build
+
+
+def test_skeleton_holds_a_place_for_the_ask_button(monkeypatch):
+    # Without it the company name jumps up when the page replaces the skeleton
+    from streamlit.delta_generator import DeltaGenerator
+
+    sizes = []
+    real = DeltaGenerator.skeleton
+
+    def spy(self, height=None, *, width="stretch"):
+        sizes.append((height, width))
+        return real(self, height, width=width)
+
+    monkeypatch.setattr(DeltaGenerator, "skeleton", spy)
+    dashboard_tab._skeleton()  # bare mode: no app needed to record the placeholder sizes
+    assert sizes[:2] == [(40, "stretch"), (dashboard_tab.BUTTON_HEIGHT, dashboard_tab.ASK_WIDTH)]

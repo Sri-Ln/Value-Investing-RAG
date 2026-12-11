@@ -9,8 +9,9 @@ from src.fundamentals.fetch import ALIASES, get_statements
 from src.fundamentals.history import ratio_history
 from src.fundamentals.ratios import compute_ratios, estimate_eps
 from src.fundamentals.rules import RULES
+from src.ui.chat_support import start_warmup
 from src.ui.chat_theme import chat_css
-from src.ui.dashboard_support import format_value, ratio_table, result_text
+from src.ui.dashboard_support import format_value, ratio_table, result_text, stock_context
 from src.ui.ratio_detail import (
     HIGHLIGHT,
     RATIO_INPUTS,
@@ -31,6 +32,8 @@ BADGES = {"Pass": ":green-badge[Pass]", "Fail": ":red-badge[Fail]", "N/A": ":gra
 SEARCH_WIDTH = 440  # px: tickers and names are short
 STATEMENT_HEIGHT = 420  # px, about 10 rows; the rows a ratio uses are pinned on top
 CARD_HEIGHT = 620  # px, the detail card's skeleton
+BUTTON_HEIGHT = 40  # px, the "Ask Buffett" button (measured in the browser)
+ASK_WIDTH = 184  # px, about the button's width with a ticker
 # Heading row (company name | tiles). The skeleton and the page must use the same layout:
 # Streamlit reuses the row, so a different alignment makes the name jump while loading.
 HEAD_ROW = {"spec": [5, 6], "gap": "large", "vertical_alignment": "center"}
@@ -266,29 +269,44 @@ def _skeleton() -> None:
     """Animated placeholders in the page's shape while a new company loads (no CSS)."""
     head = st.columns(**HEAD_ROW)
     head[0].skeleton(height=40)  # company heading
+    head[0].skeleton(height=BUTTON_HEIGHT, width=ASK_WIDTH)  # "Ask Buffett" button
     head[1].skeleton(height=142)  # summary tiles + coverage note (measured in the browser)
     body = st.columns([5, 6], gap="large")
     body[0].skeleton(height=(len(RULES) + 1) * ROW_HEIGHT + 3)  # ratio table
     body[1].skeleton(height=CARD_HEIGHT)  # detail card
 
 
-def _results(ticker: str, statements) -> None:
+def _results(ticker: str, statements, chat_page=None) -> None:
     head = st.columns(**HEAD_ROW)
+    ratios = compute_ratios(statements)
     with head[0]:
         name = _names().get(ticker)
         st.subheader(f"{name} ({ticker})" if name else ticker, anchor=False)
+        asked = st.button(
+            f"Ask Buffett about {ticker}",
+            key="ask-buffett",
+            icon=":material/forum:",
+            help="Open the chatbot with this company's ratio results attached",
+        )
     with head[1]:
-        render_scorecard(compute_ratios(statements))
+        render_scorecard(ratios)
+    if asked:
+        # Attached, not asked: the chat page shows it above the input with suggested questions
+        st.session_state.stock = stock_context(ticker, name, ratios)
+        if chat_page is not None:
+            st.switch_page(chat_page)
     _ratio_explorer(ticker, statements)
 
 
-def render():
-    _page()
+def render(chat_page=None):
+    """chat_page: the chatbot's st.Page, so the "Ask Buffett" button can switch to it."""
+    start_warmup()  # build the Q&A index now, so "Ask Buffett" doesn't wait for it
+    _page(chat_page)
     st.divider()
     st.caption(DISCLAIMER)
 
 
-def _page():
+def _page(chat_page=None):
     ticker = _ticker_input()
     if not ticker:
         if not st.session_state.choices:
@@ -310,5 +328,5 @@ def _page():
         st.error("Couldn't reach the market data service. Please try again in a minute.")
         return
     with slot.container():  # replaces the skeleton in place, so nothing below jumps
-        _results(ticker, statements)
+        _results(ticker, statements, chat_page)
     st.session_state._shown = ticker
