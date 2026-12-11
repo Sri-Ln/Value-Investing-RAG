@@ -146,6 +146,17 @@ _BASE = f"""
   box-shadow: none;
   transition: background-color 160ms {_EASE}, color 160ms {_EASE};
 }}
+/* Dashboard: tinted "Chat about TICKER" beside Analyze (quieter than the primary) */
+.st-key-chat-about button {{
+  background: {_PRIMARY_SOFT};
+  color: {_PRIMARY};
+  border: 1px solid transparent;
+  box-shadow: none;
+  transition: background-color 160ms {_EASE};
+}}
+.st-key-chat-about button p {{ font-size: 0.85rem; font-weight: 600; }}
+.st-key-chat-about button:hover {{ background: oklch(0.93 0.04 268); color: {_PRIMARY}; }}
+.st-key-chat-about button:focus-visible {{ outline: 2px solid {_FOCUS}; outline-offset: 2px; }}
 {_SUGGEST} p {{ font-size: 0.78rem; line-height: 1.3; }}
 {_SUGGEST}:hover {{ background: {_PRIMARY_SOFT}; color: {_PRIMARY}; border-color: transparent; }}
 {_SUGGEST}:focus-visible {{ outline: 2px solid {_FOCUS}; outline-offset: 2px; }}
