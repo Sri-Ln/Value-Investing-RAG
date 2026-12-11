@@ -96,7 +96,7 @@ def _submit() -> None:
         return
     found = resolve(text, companies(), search_companies)
     if found.ticker:
-        _load(found.ticker)
+        _load(found.ticker, found.name)
     else:
         st.session_state.choices = found.choices
         st.session_state.query = text

@@ -243,6 +243,18 @@ def test_off_list_name_shows_did_you_mean(loaded):
     assert not any("Did you mean" in c.value for c in at.caption)
 
 
+def test_off_list_ticker_typed_exactly_shows_its_name(loaded):
+    # #42: a ticker outside the built-in list, typed exactly, keeps Yahoo's name
+    at = AppTest.from_function(_script)
+    for key, value in {"ticker": "AAPL", "found": {}, "choices": [], "picker": "DUOL"}.items():
+        at.session_state[key] = value
+    at.run()
+    at.button(key="analyze").click().run()
+    assert not at.exception
+    assert loaded[-1] == "DUOL"
+    assert "Duolingo, Inc. (DUOL)" in [s.value for s in at.subheader]
+
+
 def test_returning_to_the_page_keeps_the_company(loaded):
     # Streamlit drops a widget's key while its page isn't shown; ticker survives.
     at = AppTest.from_function(_script)

@@ -23,6 +23,7 @@ class Resolution:
 
     ticker: str | None
     choices: list[tuple[str, str]] = field(default_factory=list)
+    name: str | None = None  # Yahoo's name for a ticker not in the built-in list
 
 
 def load_companies(path: Path = COMPANIES_CSV) -> pd.DataFrame:
@@ -102,7 +103,7 @@ def resolve(
         found = []
     exact = next(((sym, name) for sym, name in found if sym == typed), None)
     if exact and (not named or text.strip() == text.strip().upper()):
-        return Resolution(typed)
+        return Resolution(typed, name=exact[1])
     if exact:
         return Resolution(None, [*named[: MAX_CHOICES - 1], exact])
     if len(named) == 1:
