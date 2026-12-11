@@ -178,6 +178,32 @@ def test_ratio_on_missing_statement_says_not_reported(monkeypatch):
     assert "No cash flow reported" in text
 
 
+def test_preferred_stock_not_reported_has_no_chart_or_years_note(monkeypatch):
+    # #52: "not reported" counts as 0 every year; no "$NaN" chart, no "Not enough years"
+    names = list(dashboard_tab.RATIO_INPUTS)
+    assert _detail_app(monkeypatch).get("vega_lite_chart")  # Gross Margin: the check can see one
+    at = _detail_app(monkeypatch, picked=names.index("Preferred Stock"))
+    assert not at.exception
+    assert not at.get("vega_lite_chart")
+    text = _text(at)
+    assert "Not reported by AAPL: Preferred Stock, so it counts as none." in text
+    assert "Not enough years" not in text
+
+
+def test_preferred_stock_reported_as_zero_says_so(monkeypatch):
+    statements = _three_periods()
+    statements["balance"].loc["Preferred Stock"] = [0.0, 0.0, 0.0]
+    monkeypatch.setattr(dashboard_tab, "get_statements", lambda t: statements)
+    at = AppTest.from_function(_script)
+    at.session_state["picked"] = list(dashboard_tab.RATIO_INPUTS).index("Preferred Stock")
+    at.run()
+    assert not at.exception
+    assert not at.get("vega_lite_chart")
+    text = _text(at)
+    assert "0 in every year, so there's no trend to draw." in text
+    assert "Not enough years" not in text
+
+
 def test_estimated_eps_shows_its_inputs(monkeypatch):
     statements = _three_periods()
     statements["income"].loc["Net Income Common Stockholders"] = [120.0, 100.0, 90.0]

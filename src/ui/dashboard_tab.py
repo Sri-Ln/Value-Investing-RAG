@@ -20,6 +20,7 @@ from src.ui.ratio_detail import (
     statement_view,
     trend_chart,
     used_rows,
+    zero_every_year,
 )
 from src.ui.scorecard import render_scorecard
 from src.ui.ticker_search import load_companies, option_label, resolve, search_yahoo
@@ -203,7 +204,11 @@ def _detail_card(ticker: str, r, statements, history, currency: str) -> list[str
         if chart is not None:
             st.altair_chart(chart, width="stretch")
         elif not missing:  # a missing row already gets a "Not reported" note below
-            st.caption("Not enough years of data to draw a trend.")
+            st.caption(
+                "0 in every year, so there's no trend to draw."
+                if zero_every_year(series)
+                else "Not enough years of data to draw a trend."
+            )
 
         st.markdown("**How it's calculated**")
         st.caption(RULES[r.name][1])

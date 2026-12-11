@@ -103,6 +103,15 @@ def test_no_chart_for_one_year():
     assert trend_chart("Gross Margin", _series([0.4, float("nan")])) is None
 
 
+def test_no_chart_when_an_amount_is_zero_every_year():
+    # A flat line at 0 has nothing to show, and its axis labels came out as "$NaN" (#52)
+    assert trend_chart("Preferred Stock", _series([0.0, 0.0, 0.0])) is None
+    assert trend_chart("Treasury Stock", _series([0.0, 0.0]), "TWD") is None
+    assert trend_chart("Treasury Stock", _series([0.0, 2e9])) is not None
+    # With a threshold line the axis has a range, so 0 every year still plots against the rule
+    assert trend_chart("R&D Expense Margin", _series([0.0, 0.0, 0.0])) is not None
+
+
 def _line(spec):
     return next(layer for layer in spec["layer"] if layer["mark"]["type"] == "line")
 

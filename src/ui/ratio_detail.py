@@ -113,10 +113,17 @@ def statement_view(df: pd.DataFrame, pinned: list[str], currency: str = "USD") -
     return out
 
 
-def trend_chart(name: str, series: pd.Series, currency: str = "USD") -> alt.LayerChart | None:
-    """Line of the ratio by fiscal year with Buffett's line dashed. None under 2 years."""
+def zero_every_year(series: pd.Series) -> bool:
+    """At least 2 years, all 0: e.g. no preferred stock (not reported counts as 0)."""
     s = series.dropna()
-    if len(s) < 2:
+    return len(s) >= 2 and bool((s == 0).all())
+
+
+def trend_chart(name: str, series: pd.Series, currency: str = "USD") -> alt.LayerChart | None:
+    """Line of the ratio by fiscal year with Buffett's line dashed. None under 2 years, and
+    None for 0 every year without a threshold line: nothing to show, and the axis read "$NaN"."""
+    s = series.dropna()
+    if len(s) < 2 or (name not in THRESHOLDS and zero_every_year(s)):
         return None
     data = pd.DataFrame(
         {
