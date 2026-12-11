@@ -151,3 +151,13 @@ def test_wait_without_start_is_noop(fresh_warmup):
     wait_for_warmup()
     assert warmup_running() is False
     assert time.monotonic() - started < 0.5
+
+
+def test_suggested_questions_name_the_ticker():
+    from src.ui.chat_support import suggested_questions
+
+    assert suggested_questions("AAPL") == [
+        "What does Buffett think about AAPL stock?",
+        "Which of Buffett's rules does AAPL fail, and why do they matter?",
+        "Is AAPL's debt level acceptable to Buffett?",
+    ]

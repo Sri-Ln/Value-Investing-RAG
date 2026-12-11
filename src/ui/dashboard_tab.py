@@ -276,11 +276,6 @@ def _skeleton() -> None:
     body[1].skeleton(height=CARD_HEIGHT)  # detail card
 
 
-def ask_question(ticker: str) -> str:
-    """The question the "Ask Buffett" button asks first."""
-    return f"What does Buffett think about {ticker} stock?"
-
-
 def _results(ticker: str, statements, chat_page=None) -> None:
     head = st.columns(**HEAD_ROW)
     ratios = compute_ratios(statements)
@@ -291,14 +286,13 @@ def _results(ticker: str, statements, chat_page=None) -> None:
             f"Ask Buffett about {ticker}",
             key="ask-buffett",
             icon=":material/forum:",
-            help="Open the chatbot and ask how this company measures up to Buffett's rules",
+            help="Open the chatbot with this company's ratio results attached",
         )
     with head[1]:
         render_scorecard(ratios)
     if asked:
-        # The chat page reads these: the stock stays attached to every question until removed
+        # Attached, not asked: the chat page shows it above the input with suggested questions
         st.session_state.stock = stock_context(ticker, name, ratios)
-        st.session_state.pending_question = ask_question(ticker)
         if chat_page is not None:
             st.switch_page(chat_page)
     _ratio_explorer(ticker, statements)

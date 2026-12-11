@@ -39,7 +39,8 @@ _SEND_IDLE = "oklch(0.72 0.006 268)"
 
 _PILL = '[class*="st-key-src-"] button'
 _STARTER = '[class*="st-key-starters"] button'
-_STOCK_TAG = '[class*="st-key-stock-tag"] button'  # "About NVDA" pill (#19)
+_SUGGEST = '[class*="st-key-suggest"] button'  # #19 suggested questions
+_DATACHIP = '[class*="st-key-datachip"] button'  # #19 stock data chip under an answer
 
 _BASE = f"""
 {_PILL}, {_STARTER} {{
@@ -134,21 +135,77 @@ _BASE = f"""
   background: transparent;
   color: {_SEND_IDLE};
 }}
-{_STOCK_TAG} {{
+/* #19: suggested questions above the input (they fill it; nothing is sent) */
+{_SUGGEST} {{
   border-radius: 999px;
   border: 1px solid transparent;
-  background: {_PRIMARY_SOFT};
-  color: {_PRIMARY};
+  background: {_REST_BG};
+  color: {_REST_INK};
   min-height: 0;
   padding: 3px 10px;
   box-shadow: none;
-  transition: background-color 160ms {_EASE}, border-color 160ms {_EASE};
+  transition: background-color 160ms {_EASE}, color 160ms {_EASE};
 }}
-{_STOCK_TAG} p {{ font-size: 0.75rem; line-height: 1.3; font-weight: 600; }}
-{_STOCK_TAG}:hover {{ border-color: {_PRIMARY}; color: {_PRIMARY}; }}
-{_STOCK_TAG}:focus-visible {{ outline: 2px solid {_FOCUS}; outline-offset: 2px; }}
+{_SUGGEST} p {{ font-size: 0.78rem; line-height: 1.3; }}
+{_SUGGEST}:hover {{ background: {_PRIMARY_SOFT}; color: {_PRIMARY}; border-color: transparent; }}
+{_SUGGEST}:focus-visible {{ outline: 2px solid {_FOCUS}; outline-offset: 2px; }}
+/* The attached stock, shown like a file: icon | ticker + subtitle | close */
+[class*="st-key-attach"] {{
+  background: #ffffff;
+  border: 1px solid {_LINE};
+  border-radius: 12px;
+  padding: 6px 6px 6px 10px;
+  gap: 10px !important;
+  width: fit-content !important;
+  margin-bottom: -8px; /* a little closer to the input it belongs to */
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.04);
+}}
+[class*="st-key-attach"] .att-icon {{
+  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  background: {_PRIMARY}; color: #ffffff; font-size: 15px;
+}}
+[class*="st-key-attach"] .att-name {{ font-weight: 700; font-size: 0.85rem; line-height: 1.1; color: {_INK}; }}
+[class*="st-key-attach"] .att-sub {{ font-size: 0.72rem; color: {_REST_INK}; }}
+[class*="st-key-attach"] button {{ min-height: 0; padding: 2px 4px; color: {_REST_INK}; }}
+[class*="st-key-attach"] button:hover {{ color: {_INK}; }}
+/* Stock data chip under an answer: outlined, set apart from the grey Q&A pills,
+   in the same type as the pills */
+{_DATACHIP} {{
+  border-radius: 8px;
+  border: 1px solid {_PRIMARY};
+  background: #ffffff;
+  color: {_PRIMARY};
+  min-height: 0;
+  padding: 3px 10px;
+  line-height: 1.3;
+  box-shadow: none;
+}}
+{_DATACHIP} p {{ font-size: 0.75rem; line-height: 1.3; white-space: nowrap; }}
+{_DATACHIP}:hover, {_DATACHIP}[aria-expanded="true"] {{ background: {_PRIMARY_SOFT}; }}
+{_DATACHIP}:focus-visible {{ outline: 2px solid {_FOCUS}; outline-offset: 2px; }}
+/* "Attached" tag on the user's question: bottom-right, overlapping the bubble's edge */
+[data-testid="stChatMessage"]:has([class*="st-key-msgatt"]) {{
+  overflow: visible;
+  margin-bottom: 14px;
+  padding-bottom: 0.6rem !important;
+}}
+[data-testid="stChatMessage"]:has([class*="st-key-msgatt"]) {{ position: relative; }}
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-msgatt"]) {{
+  position: absolute !important;
+  left: auto !important;
+  right: 10px !important;
+  bottom: -13px;
+  width: fit-content !important;
+  z-index: 1;
+}}
+[class*="st-key-msgatt"], [class*="st-key-msgatt"] * {{ width: fit-content !important; }}
+.msg-att {{
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.72rem; font-weight: 600; color: {_PRIMARY};
+  background: #ffffff; border: 1px solid {_LINE}; border-radius: 8px; padding: 2px 8px;
+}}
 @media (prefers-reduced-motion: reduce) {{
-  {_STOCK_TAG}, {_PILL}, {_STARTER}, [data-testid="stChatInput"] > div {{ transition: none; }}
+  {_SUGGEST}, {_PILL}, {_STARTER}, [data-testid="stChatInput"] > div {{ transition: none; }}
 }}
 """
 

@@ -5,7 +5,7 @@ from streamlit.testing.v1 import AppTest
 
 from src.rag.stock import RatioRow, StockContext
 from src.ui import chat_tab
-from src.ui.chat_support import WELCOME_TITLE
+from src.ui.chat_support import WELCOME_TITLE, suggested_questions
 
 SOURCES = [{"question": "What is a moat?", "answer": "A lasting edge.", "label": "Timing"}]
 
@@ -114,7 +114,7 @@ def test_chat_run_blanks_the_welcome_slot_so_it_clears_at_once(app):
 
     types = [c.type for c in at.main.children.values() if c.type != "html"]
     assert types[0] == "empty"
-    assert len(types) == 3  # welcome slot, conversation, stock tag slot
+    assert len(types) == 2
 
 
 def test_phrases_rotate_while_the_library_loads(app):
@@ -152,8 +152,7 @@ def test_thinking_phrase_is_gone_once_the_answer_shows(app):
     assert not any(t in THINKING_PHRASES for t in texts)
 
 
-# --- Issue #19: a stock from the dashboard -------------------------------------------
-
+# --- Issue #19: a stock attached from the dashboard -----------------------------------
 
 NVDA = StockContext("NVDA", "NVIDIA Corp", (RatioRow("Gross Margin", "71.0%", ">= 40%", "Pass"),))
 
@@ -165,43 +164,79 @@ def asked(app):
 
     def fake(question, stock=None):
         calls.append((question, stock))
-        return {"answer": "A fake answer.", "sources": []}
+        return {"answer": "A fake answer.", "sources": SOURCES}
 
     app.setattr(chat_tab, "answer", fake)
     return calls
 
 
-def _from_dashboard() -> AppTest:
+def _attached() -> AppTest:
+    """The chat page right after "Ask Buffett about NVDA" on the dashboard."""
     at = AppTest.from_function(_script)
     at.session_state["stock"] = NVDA
-    at.session_state["pending_question"] = "What does Buffett think about NVDA stock?"
     return at.run()
 
 
-def test_question_from_dashboard_is_answered_with_the_stock(asked):
-    at = _from_dashboard()
+def _keys(at) -> list[str]:
+    return [b.key for b in at.button]
+
+
+def test_attached_stock_skips_welcome_and_asks_nothing(asked):
+    at = _attached()
     assert not at.exception
-    assert asked == [("What does Buffett think about NVDA stock?", NVDA)]
+    assert asked == []
+    assert [c.key for c in at.chat_input] == ["ask"]
+    assert not any(WELCOME_TITLE in m.value for m in at.markdown)
+    assert "drop-stock" in _keys(at)
+
+
+def test_suggestions_fill_the_input_without_sending(asked):
+    at = _attached()
+    labels = [b.label for b in at.button if b.key and b.key.startswith("suggest-")]
+    assert labels == suggested_questions("NVDA")
+    at.button(key="suggest-1").click().run()
+    # The box shows the text; nothing is submitted until the user sends it
+    assert at.chat_input(key="ask").value == suggested_questions("NVDA")[1]
+    assert asked == []
+
+
+def test_sent_question_carries_the_stock(asked):
+    at = _attached()
+    at.chat_input(key="ask").set_value("Is NVDA's tax rate a problem?").run()
+    assert asked == [("Is NVDA's tax rate a problem?", NVDA)]
+    user, reply = at.session_state["messages"]
+    assert user["stock"] == NVDA and reply["stock"] == NVDA
+    assert not [k for k in _keys(at) if k.startswith("suggest-")]  # asked: suggestions go
+
+
+def test_answer_shows_stock_data_apart_from_sources(asked):
+    at = _attached()
+    at.chat_input(key="ask").set_value("Is NVDA's tax rate a problem?").run()
+    labels = [p.proto.popover.label for p in at.get("popover")]
+    assert "NVDA ratio data" in labels
+    assert any(c.value == "Stock data" for c in at.caption)
+    assert any(c.value == "Sources" for c in at.caption)
 
 
 def test_follow_up_keeps_the_stock(asked):
-    at = _from_dashboard()
-    at.chat_input(key="ask").set_value("Is the tax rate a problem?").run()
-    assert asked[-1] == ("Is the tax rate a problem?", NVDA)
+    at = _attached()
+    at.chat_input(key="ask").set_value("Is NVDA's tax rate a problem?").run()
+    at.chat_input(key="ask").set_value("And its margins?").run()
+    assert asked[-1] == ("And its margins?", NVDA)
 
 
-def test_tag_shows_and_removing_it_drops_the_stock(asked):
-    at = _from_dashboard()
-    tag = at.button(key="drop-stock")
-    assert tag.label == "About NVDA"
-    tag.click().run()
+def test_removing_the_chip_drops_the_stock(asked):
+    at = _attached()
+    at.chat_input(key="ask").set_value("Is NVDA's tax rate a problem?").run()
+    at.button(key="drop-stock").click().run()
     assert at.session_state["stock"] is None
-    assert not [b for b in at.button if b.key == "drop-stock"]
+    assert "drop-stock" not in _keys(at)
     at.chat_input(key="ask").set_value("What is a moat?").run()
     assert asked[-1] == ("What is a moat?", None)
+    assert "stock" not in at.session_state["messages"][-1]
 
 
-def test_plain_chat_has_no_tag(asked):
+def test_plain_chat_has_no_chip(asked):
     at = _ask("What is a moat?")
-    assert not [b for b in at.button if b.key == "drop-stock"]
+    assert "drop-stock" not in _keys(at)
     assert asked == [("What is a moat?", None)]

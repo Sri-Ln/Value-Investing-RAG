@@ -89,6 +89,8 @@ def test_pinned_input_sits_close_to_the_bottom():
     assert "padding-bottom: 20px" in _rule(css, '[data-testid="stBottomBlockContainer"]')
 
 
-def test_stock_tag_is_styled_as_a_pill():
+def test_stock_chip_suggestions_data_chip_and_message_tag_are_styled():
     css = chat_css()
-    assert '[class*="st-key-stock-tag"] button' in css
+    for key in ("attach", "suggest", "datachip", "msgatt"):
+        assert f'[class*="st-key-{key}' in css
+    assert "stock-tag" not in css

@@ -298,14 +298,14 @@ def test_stock_context_formats_each_ratio():
     )
 
 
-def test_ask_button_saves_stock_and_queues_question(monkeypatch):
+def test_ask_button_attaches_the_stock_without_asking(monkeypatch):
     at = _detail_app(monkeypatch)
     at.button(key="ask-buffett").click().run()
     assert not at.exception
     assert at.session_state["stock"].ticker == "AAPL"
     assert at.session_state["stock"].name == "Apple Inc."
     assert len(at.session_state["stock"].ratios) == len(dashboard_tab.RULES)
-    assert at.session_state["pending_question"] == "What does Buffett think about AAPL stock?"
+    assert "pending_question" not in at.session_state
 
 
 def test_ask_button_replaces_the_previous_stock(monkeypatch):
